@@ -98,6 +98,9 @@ def main():
     parser.add_argument("--clip", type=Path, help="a packed Kimodo attack to use (trimmed), instead of --attack")
     parser.add_argument("--hit", choices=["thrust", "swing"], default="swing",
                         help="with --clip: how to find the moment the blow lands")
+    parser.add_argument("--max-windup", type=int,
+                        help="with --clip: keep at most this many source frames before the blow "
+                             "(cuts a long wait before a short wind-up, e.g. the queen's)")
     parser.add_argument("--speed", type=float, default=1.0, help="play the strike this much faster")
     parser.add_argument("--distance", type=float, help="metres to walk in (default: per attack)")
     parser.add_argument("--strike", choices=["kimodo", "motionbricks"], default="kimodo",
@@ -112,6 +115,8 @@ def main():
         a_rot, a_j0, a_hips = load_motion(args.clip)
         hit = hit_frame(a_rot, a_j0, a_hips, args.hit)
         swing = active_span(a_rot, hit)
+        if args.max_windup is not None and hit - swing.start > args.max_windup:
+            swing = slice(hit - args.max_windup, swing.stop)
         hit -= swing.start
         print(f"  trimmed to frames {swing.start}-{swing.stop - 1} of {len(a_rot)}; hit at {hit}")
         travel = np.linalg.norm((a_hips[-1] - a_hips[0])[[0, 2]])  # SOMA is Y-up

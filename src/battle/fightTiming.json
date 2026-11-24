@@ -20,9 +20,9 @@
     "travel_m": 1.595
   },
   "b_q": {
-    "duration": 4.733,
-    "hit": 3.6,
-    "travel_m": 1.564
+    "duration": 4.4,
+    "hit": 3.3,
+    "travel_m": 1.583
   },
   "b_r": {
     "duration": 5.367,
@@ -50,9 +50,9 @@
     "travel_m": 1.639
   },
   "w_q": {
-    "duration": 5.633,
-    "hit": 4.433,
-    "travel_m": 1.576
+    "duration": 4.5,
+    "hit": 3.3,
+    "travel_m": 1.569
   },
   "w_r": {
     "duration": 3.967,

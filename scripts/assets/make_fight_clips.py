@@ -29,6 +29,10 @@ ATTACK_CLIPS = FINAL / "attacks"  # make_unit_attacks.py
 UNIT_SPEED = 1.2  # own attacks play this much faster, like the presets (1.2-1.3)
 # How the blow lands, for finding the hit moment: thrusts reach furthest, swings peak in speed.
 HIT_KIND = {"p": "thrust", "q": "thrust", "n": "swing", "b": "swing", "k": "swing", "r": "swing"}
+# Most a unit's wind-up may last, in source frames (30 fps) before the blow. The queens'
+# attacks wait ~45 frames, raise the staff in 6 and hold ~30 before the thrust; 50 keeps
+# the raise and a short hold.
+MAX_WINDUP = {"q": 50}
 # When each unit's fight clip lands its blow, for the battle theater (planBattle).
 TIMING = HERE.parents[1] / "src" / "battle" / "fightTiming.json"
 UNITS = [f"{a}_{r}" for a in "wb" for r in "pnbrqk"]
@@ -44,6 +48,11 @@ def own_attack(unit):
     """The unit's own Kimodo attack: white take 0, black take 1."""
     side, piece = unit.split("_")
     return ATTACK_CLIPS / f"{piece}_attack_{0 if side == 'w' else 1}.npz"
+
+
+def windup_args(unit):
+    piece = unit.split("_")[1]
+    return ["--max-windup", str(MAX_WINDUP[piece])] if piece in MAX_WINDUP else []
 
 
 def make_clip(name, source):
@@ -81,7 +90,8 @@ def main():
         jobs = [(u, made[attack_for(u)], attack_for(u)) for u in units]
     else:
         jobs = [(u, make_clip(u, ["--clip", str(own_attack(u)), "--speed", str(UNIT_SPEED),
-                                  "--hit", HIT_KIND[u.split("_")[1]]]), own_attack(u).stem)
+                                  "--hit", HIT_KIND[u.split("_")[1]],
+                                  *windup_args(u)]), own_attack(u).stem)
                 for u in units]
         timing = json.loads(TIMING.read_text()) if TIMING.exists() else {}
         for unit, clip, _ in jobs:

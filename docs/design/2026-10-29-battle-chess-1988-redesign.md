@@ -518,7 +518,35 @@ unit like any Kimodo move.
     queen's slow raise puts her blow at 4.4 s (white) and 3.6 s (black).
   - Checked in the browser: white pawn ×d5 and black queen ×d5 walk in, and the spear and
     the staff meet the defender as it reacts.
-- Not done: the slow golem walk-in; whether to shorten the queen's wind-up.
+- Golem walk-in (2026-11-23): no longer slow. Measured on today's clips, every unit's
+  walk-in covers 1.44–1.58 m in 1.93 s (0.75–0.82 m/s), the golems included; the slow one
+  (0.5 m in 1.9 s) was the old shared `punch_combo` clip, gone since each piece got its
+  own attack.
+- Queen's wind-up (2026-11-23): her attacks wait ~45 frames, raise the staff in 6 and hold
+  ~30 before the thrust. `make_fight_clips.py` caps the queens' wind-up at 50 source
+  frames before the blow (`--max-windup`), keeping the raise and a short hold. Both
+  queens' blows now land at 3.3 s (were 4.4 s white, 3.6 s black).
+- Own hit and death per piece (2026-11-23): `make_unit_attacks.py --moves hit,death` makes
+  them like the attacks (two takes, white 0, black 1; prompts in the script, all in
+  `attacks.json`), trims the opening stand (hits start moving at once; deaths had up to
+  0.7 s), and `make_moves.py` puts each piece's own clips on its units.
+  - Hits: pawn clutches the chest, knight knocked back on the shield arm, bishop reels
+    sideways, queen shields the face, king staggers but stands, golem doubles over.
+  - Deaths must fall away from the attacker, who stands ~1 m off facing the defender. The
+    first prompts fell forward 1–2.3 m (10 of 12 takes), into the attacker; the game
+    showed the pawn falling inside the queen. All deaths now fall back: pawn knocked off
+    its feet, knight staggers and falls flat, bishop clutches the chest and collapses,
+    queen sinks to her knees and slumps back, king drops to one knee then falls back,
+    golem sits down hard then falls back. The script prints how far each head ends toward
+    the attacker (all now −0.7 to −1.8 m) and flags anything over 0.4 m.
+  - Every death is on the ground by 1.7 s (a Full battle shows 2.5 s from the fall).
+    Different pieces' moves differ by 18–93° per joint (closest: black king and black
+    queen deaths); the golem's first hit and death prompts came out 7–15° from the others
+    and were replaced.
+  - Checked in the game: black queen ×d5, the white pawn doubles over, then is knocked
+    backward, away from the queen.
+- Not done: Short battles play the defender's clips at normal speed, so some deaths are
+  still falling at the fade; the queen's spell has no visual effect yet.
 
 ## Audio pipeline (from the user's local setup)
 
