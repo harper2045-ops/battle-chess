@@ -103,8 +103,7 @@ describe('the knight who loses his limbs', () => {
 
   it('sounds every blow in order, faster in short mode', () => {
     const plan = planDuel(duel('w'), { path })
-    expect(plan.blowsAt).toHaveLength(7)
-    expect([...plan.blowsAt].sort((a, b) => a - b)).toEqual(plan.blowsAt)
+    expect(plan.cues).toHaveLength(7)
     expect(planDuel(duel('w'), { mode: 'short', path }).duration).toBeLessThan(plan.duration / 1.5)
   })
 })

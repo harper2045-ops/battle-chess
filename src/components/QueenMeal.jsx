@@ -4,6 +4,7 @@ import { AnimationMixer, Box3, Group, Plane, Quaternion, Vector3 } from 'three'
 import { GOLEM_GROWTH, mealPose, planMeal } from '../battle/signatures.js'
 import timing from '../battle/signatureTiming.json'
 import { unitKey } from '../battle/units.js'
+import { useCues } from '../battle/useCues.js'
 import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, findRoot, useFighter } from '../battle/useFighter.js'
 import { Fighter } from './Fighter.jsx'
@@ -50,6 +51,7 @@ export function QueenMeal({ event, mode, onBlow, onComplete }) {
   const parts = useMemo(() => measureGolem(golem, unitKey(event.attacker)), [golem, event])
   const plan = useMemo(() => planMeal(event, { mode, reach: parts.reach }), [event, mode, parts])
   const controller = useFightPlayback(plan, event.id, onComplete)
+  const playCues = useCues(plan.cues, onBlow)
 
   // Everything past the golem's lips is hidden, so she really goes in head first.
   const lipsPlane = useMemo(() => new Plane(new Vector3(0, 1, 0), NOWHERE), [])
@@ -86,7 +88,6 @@ export function QueenMeal({ event, mode, onBlow, onComplete }) {
   const golemGroup = useRef()
   const queenGroup = useRef()
   const staff = useRef(null)
-  const bites = useRef(0)
   const [actions, setActions] = useState(() => {
     const pose = mealPose(plan, 0)
     return { attacker: pose.attacker.action, defender: pose.defender.action }
@@ -172,10 +173,7 @@ export function QueenMeal({ event, mode, onBlow, onComplete }) {
     controller.tick(Math.min(delta, MAX_DELTA))
     const { elapsed, completed } = controller.getState()
     const pose = place(elapsed)
-    if (!completed && elapsed >= plan.bitesAt[bites.current]) {
-      bites.current += 1
-      onBlow?.()
-    }
+    if (!completed) playCues(elapsed)
     setActions((current) =>
       current.attacker === pose.attacker.action && current.defender === pose.defender.action
         ? current

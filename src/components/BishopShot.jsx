@@ -4,9 +4,9 @@ import { AnimationMixer } from 'three'
 import { planShooting, shootingPose } from '../battle/signatures.js'
 import timing from '../battle/signatureTiming.json'
 import { unitKey } from '../battle/units.js'
+import { useCues } from '../battle/useCues.js'
 import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, useFighter } from '../battle/useFighter.js'
-import { SOUND_KINDS } from '../game/sound.js'
 import { Fighter } from './Fighter.jsx'
 import { palm } from './bodyParts.js'
 import { throwWeapons } from './flyingLimb.js'
@@ -45,13 +45,13 @@ export function BishopShot({ event, mode, onBlow, onComplete }) {
     return armKing(king, unitKey(event.attacker))
   }, [king, bishop, event])
   const controller = useFightPlayback(plan, event.id, onComplete)
+  const playCues = useCues(plan.cues, onBlow)
 
   const stage = useRef()
   const kingGroup = useRef()
   const bishopGroup = useRef()
   const thrown = useRef(null)
   const smoke = useRef([])
-  const fired = useRef(false)
   const [actions, setActions] = useState(() => {
     const pose = shootingPose(plan, 0)
     return { attacker: pose.attacker.action, defender: pose.defender.action }
@@ -104,10 +104,7 @@ export function BishopShot({ event, mode, onBlow, onComplete }) {
     controller.tick(Math.min(delta, MAX_DELTA))
     const { elapsed, completed } = controller.getState()
     const pose = place(elapsed)
-    if (!completed && !fired.current && elapsed >= plan.shotAt) {
-      fired.current = true
-      onBlow?.(SOUND_KINDS.shot)
-    }
+    if (!completed) playCues(elapsed)
     setActions((current) =>
       current.attacker === pose.attacker.action && current.defender === pose.defender.action
         ? current

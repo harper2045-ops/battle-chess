@@ -693,7 +693,7 @@ looks down at himself and topples; the king blows the smoke off the muzzle.
   swordsman. The spin, the beckoning and the blown-off smoke are ours. No blood.
 - Motions: `shoot` and `flourish` in `make_signature_moves.py`, on one shared clock.
 - `pistol.js` builds the pistol, flash and smoke from simple shapes, so there is no new
-  model. The gunshot is synthetic, like the other sounds (`SOUND_KINDS.shot`).
+  model. The gunshot is one of the battle recordings.
 
 These four are all the one-off fights the sources describe. Any more would be our own jokes.
 
@@ -708,11 +708,15 @@ These four are all the one-off fights the sources describe. Any more would be ou
 - **Voices: Fish Audio Drama 3** (`~/drama3-mlx`, 4-bit, temperature 1.1,
   top_p 0.9) for short battle cries, death grunts and a few king lines. Don't run it
   at the same time as other big models.
-- **SFX:** Stable Audio 3 (`~/stable-audio-3/src/.venv`) for quick effects: sword
-  clash, spear thrust, stone smash, spell, body fall, footsteps.
-- Delivered as `.ogg` in `public/audio/` with a small `src/battle/sounds.js` manifest
-  keyed by the `sound` names used in `BattleScript` beats. Volume and mute go through
-  the existing `src/game/sound.js` mute toggle.
+- **SFX: Stable Audio 3 medium** (`~/stable-audio-3/src/.venv`), run on the processor, not
+  the graphics chip: 18 sounds, four takes each, about 20 minutes.
+  `scripts/assets/make_sounds.py` makes the takes; `pick_sounds.py` picks, trims and
+  levels them. `CHOSEN` in that file overrules its pick.
+- Delivered as `.mp3` in `public/audio/battle/` (changed from `.ogg`, which older Safari
+  can't play). `src/battle/battleSounds.js` says which sound goes with which piece; each
+  fight plan lists its `cues`, and a sound starts early by its own run-up so the impact
+  lands on the blow. Mute goes through `src/game/sound.js`. If a file is missing or still
+  loading, the old made-up blow plays instead.
 
 ## Out of scope
 

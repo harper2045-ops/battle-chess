@@ -29,6 +29,8 @@ const SWALLOWED = [0, 0.36, 0.68, 1]
 const TIP_TIME = 0.75
 const BITE_TIME = 0.16
 const GRIP_TIME = 0.2
+/** Seconds after the last swallow. */
+const BURP_AFTER = 0.7
 
 /**
  * @param options.reach how far in front of its own middle the golem's fists close, in
@@ -58,6 +60,10 @@ export function planMeal(event, { mode = 'full', reach }) {
     tippedAt: at(timing.eat.tipped),
     bitesAt: timing.eat.bites.map(at),
     gulpedAt: at(timing.eat.gulped),
+    cues: [
+      ...timing.eat.bites.map((bite) => ({ at: at(bite), sound: 'crunch' })),
+      { at: at(timing.eat.gulped + BURP_AFTER), sound: 'burp' },
+    ],
     settleAt,
     duration: settleAt + 0.8 / speed,
     homeYaw: {
@@ -146,7 +152,11 @@ export function planDuel(event, { mode = 'full', path }) {
     duelAt,
     cutsAt: cuts.map(at),
     path: { step: path.step, offsets: [...path.offsets] },
-    blowsAt: [...clashes, ...cuts, shove].sort((a, b) => a - b).map(at),
+    cues: [
+      ...clashes.map((clash) => ({ at: at(clash), sound: 'clash' })),
+      ...cuts.map((cut) => ({ at: at(cut), sound: 'cut' })),
+      { at: at(shove), sound: 'fall' },
+    ],
     sinkAt,
     settleAt,
     duration: settleAt + 0.8 / speed,
@@ -218,7 +228,11 @@ export function planSmash(event, { mode = 'full', reach }) {
     smashAt,
     bonkAt: at(bonk),
     slamAt: at(slam),
-    blowsAt: [...pokes, bonk, slam].map(at),
+    cues: [
+      ...pokes.map((poke) => ({ at: at(poke), sound: 'tink' })),
+      { at: at(bonk), sound: 'bonk' },
+      { at: at(slam), sound: 'slam' },
+    ],
     settleAt,
     duration: settleAt + 0.8 / speed,
     homeYaw: {
@@ -249,6 +263,9 @@ export function smashPose(plan, elapsed) {
 
 /** Seconds the king takes to turn to the bishop before the show starts. */
 const TURN_TIME = 0.3
+/** When the mace starts to whirl, and the bishop hits the floor (FLOURISH in the script). */
+const FLOURISH = 0.5
+const BISHOP_DOWN = 6.4
 
 /** The king fires from his own square; he only walks once the bishop is down. */
 export function planShooting(event, { mode = 'full' } = {}) {
@@ -274,6 +291,11 @@ export function planShooting(event, { mode = 'full' } = {}) {
     shotAt: at(shot),
     blowAt: at(blow),
     stowAt: at(stow),
+    cues: [
+      { at: at(FLOURISH), sound: 'whoosh' },
+      { at: at(shot), sound: 'shot' },
+      { at: at(BISHOP_DOWN), sound: 'fall' },
+    ],
     sinkAt,
     settleAt,
     // Eased at both ends, so allow more than the plain walking time.

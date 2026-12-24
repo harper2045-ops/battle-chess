@@ -263,6 +263,7 @@ export default function App() {
       isDraw: chess.isDraw(),
     })
     const fightComes = fightsOn && (capture || chess.isCheckmate())
+    if (fightComes) soundController.prepare()
     // With a fight on the board, the blow makes its own sound and the rest waits for it.
     laterCue.current = fightComes && cue !== SOUND_KINDS.capture ? cue : null
     if (!fightComes) soundController.play(cue)

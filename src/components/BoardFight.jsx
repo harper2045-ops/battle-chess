@@ -4,8 +4,9 @@ import fightTiming from '../battle/fightTiming.json'
 import { battlePose, planBattle } from '../battle/planBattle.js'
 import { signatureFor } from '../battle/signatures.js'
 import { unitKey } from '../battle/units.js'
+import { useCues } from '../battle/useCues.js'
 import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
-import { clipOf, measurePath, useFighter } from '../battle/useFighter.js'
+import { clipOf, measureFall, measurePath, useFighter } from '../battle/useFighter.js'
 import { BishopShot } from './BishopShot.jsx'
 import { FightGuard } from './FightGuard.jsx'
 import { Fighter } from './Fighter.jsx'
@@ -26,13 +27,14 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
       reactions: {
         hit: clipOf(defender, 'hit').duration,
         death: clipOf(defender, 'death').duration,
+        fall: measureFall(defender.actor, clipOf(defender, 'death')),
       },
     })
   }, [event, mode, attacker, defender])
   const controller = useFightPlayback(plan, event.id, onComplete)
+  const playCues = useCues(plan.cues, onBlow)
   const attackerGroup = useRef()
   const defenderGroup = useRef()
-  const struck = useRef(false)
   const [actions, setActions] = useState(() => {
     const pose = battlePose(plan, 0)
     return { attacker: pose.attacker.action, defender: pose.defender.action }
@@ -58,10 +60,7 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
     controller.tick(Math.min(delta, MAX_DELTA))
     const { elapsed, completed } = controller.getState()
     const pose = place(elapsed)
-    if (!struck.current && !completed && elapsed >= plan.hitAt) {
-      struck.current = true
-      onBlow?.()
-    }
+    if (!completed) playCues(elapsed)
     setActions((current) =>
       current.attacker === pose.attacker.action && current.defender === pose.defender.action
         ? current

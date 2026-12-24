@@ -150,4 +150,34 @@ describe('createSoundController', () => {
     expect(sound.play(SOUND_KINDS.move)).toBe(false)
     expect(sound.play('fanfare')).toBe(false)
   })
+
+  it('plays battle recordings once loaded, and a made-up blow until then', async () => {
+    const ctx = mockAudioContext()
+    const started = []
+    ctx.decodeAudioData = vi.fn(async (data) => data)
+    ctx.createBufferSource = () => {
+      const source = { playbackRate: { value: 1 }, connect: vi.fn(), start: () => started.push(source.buffer) }
+      return source
+    }
+    const loadSample = vi.fn(async (name) => {
+      if (name === 'burp') throw new Error('offline')
+      return name
+    })
+    const sound = createSoundController({ storage: memoryStorage(), createContext: () => ctx, loadSample })
+
+    expect(sound.play('sword')).toBe(true)
+    expect(started).toEqual([])
+    expect(ctx.oscillators.length).toBeGreaterThan(0)
+
+    await sound.prepare()
+    const calls = loadSample.mock.calls.length
+    await sound.prepare()
+    expect(loadSample).toHaveBeenCalledTimes(calls)
+
+    expect(sound.play('sword')).toBe(true)
+    expect(started).toEqual(['sword'])
+    const before = ctx.oscillators.length
+    expect(sound.play('burp')).toBe(true)
+    expect(ctx.oscillators.length).toBeGreaterThan(before)
+  })
 })

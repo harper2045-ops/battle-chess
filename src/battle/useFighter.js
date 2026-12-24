@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { AnimationClip, AnimationMixer, Vector3 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { highestBone } from '../components/bodyParts.js'
 import { normalizeIvoryActor } from '../components/ivoryNormalize.js'
 import { attachProps } from './propAttach.js'
 import { useUnit } from './useUnit.js'
@@ -39,6 +40,24 @@ export function measurePath(actor, clip) {
   mixer.stopAllAction()
   mixer.uncacheRoot(actor)
   return { step: PATH_STEP, offsets: offsets.map((value) => value - offsets[0]) }
+}
+
+/** Seconds into the clip at which the head has come down to the floor: the thud. */
+export function measureFall(actor, clip) {
+  const head = highestBone(actor)
+  const mixer = new AnimationMixer(actor)
+  mixer.clipAction(clip).play()
+  const heights = []
+  for (let time = 0; time < clip.duration; time += PATH_STEP) {
+    mixer.setTime(time)
+    actor.updateMatrixWorld(true)
+    heights.push(head.getWorldPosition(new Vector3()).y)
+  }
+  mixer.stopAllAction()
+  mixer.uncacheRoot(actor)
+  const lowest = Math.min(...heights)
+  const nearFloor = lowest + 0.12 * (Math.max(...heights) - lowest)
+  return heights.findIndex((height) => height <= nearFloor) * PATH_STEP
 }
 
 export function clipOf(fighter, name) {

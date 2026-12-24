@@ -1,3 +1,4 @@
+import { BLOW_SOUND, FALL_SOUND } from './battleSounds.js'
 import { squareToWorld } from './captureAnimation.js'
 
 /**
@@ -66,7 +67,8 @@ function positive(value, name) {
  * @param options.fight  { duration, hit } of the attacker's fight clip, in seconds
  * @param options.path   { step, offsets }: how far that clip has carried the body forward,
  *                       in squares, every `step` seconds
- * @param options.reactions { hit, death }: lengths of the defender's clips
+ * @param options.reactions { hit, death }: lengths of the defender's clips; { fall }: when
+ *   in the death clip the body reaches the floor
  */
 export function planBattle(event, { mode = 'full', fight, path, reactions }) {
   if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
@@ -113,6 +115,10 @@ export function planBattle(event, { mode = 'full', fight, path, reactions }) {
     gap,
     fight: { duration: fight.duration, hit: fight.hit },
     path: { step: path.step, offsets: [...path.offsets] },
+    cues: [
+      { at: hitAt, sound: BLOW_SOUND[event.attacker.type] },
+      { at: deathAt + (reactions.fall ?? reactions.death * 0.6) / speed, sound: FALL_SOUND[event.defender.type] },
+    ],
     from,
     target,
     to: squareToWorld(event.to),

@@ -4,6 +4,7 @@ import { Vector3 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { LIMBS, capFor, splitLimbs } from '../battle/limbs.js'
 import { duelPose, planDuel } from '../battle/signatures.js'
+import { useCues } from '../battle/useCues.js'
 import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, measurePath, useFighter } from '../battle/useFighter.js'
 import { Fighter } from './Fighter.jsx'
@@ -77,12 +78,12 @@ export function KnightDuel({ event, mode, onBlow, onComplete }) {
     return takeApart(loser)
   }, [loser])
   const controller = useFightPlayback(plan, event.id, onComplete)
+  const playCues = useCues(plan.cues, onBlow)
 
   const stage = useRef()
   const winnerGroup = useRef()
   const loserGroup = useRef()
   const thrown = useRef([])
-  const blows = useRef(0)
   const [actions, setActions] = useState(() => {
     const pose = duelPose(plan, 0)
     return { attacker: pose.attacker.action, defender: pose.defender.action }
@@ -141,10 +142,7 @@ export function KnightDuel({ event, mode, onBlow, onComplete }) {
     controller.tick(Math.min(delta, MAX_DELTA))
     const { elapsed, completed } = controller.getState()
     const pose = place(elapsed)
-    if (!completed && elapsed >= plan.blowsAt[blows.current]) {
-      blows.current += 1
-      onBlow?.()
-    }
+    if (!completed) playCues(elapsed)
     setActions((current) =>
       current.attacker === pose.attacker.action && current.defender === pose.defender.action
         ? current

@@ -1,0 +1,56 @@
+{
+  "spear": {
+    "lead": 0.01
+  },
+  "sword": {
+    "lead": 0.025
+  },
+  "mace": {
+    "lead": 0.005
+  },
+  "spell": {
+    "lead": 0.554
+  },
+  "stone": {
+    "lead": 0.0
+  },
+  "greatsword": {
+    "lead": 0.02
+  },
+  "fall": {
+    "lead": 0.035
+  },
+  "rubble": {
+    "lead": 0.0
+  },
+  "drop": {
+    "lead": 0.005
+  },
+  "clash": {
+    "lead": 0.01
+  },
+  "cut": {
+    "lead": 0.04
+  },
+  "tink": {
+    "lead": 0.0
+  },
+  "bonk": {
+    "lead": 0.005
+  },
+  "slam": {
+    "lead": 0.015
+  },
+  "crunch": {
+    "lead": 0.01
+  },
+  "burp": {
+    "lead": 0.0
+  },
+  "whoosh": {
+    "lead": 0.0
+  },
+  "shot": {
+    "lead": 0.0
+  }
+}
