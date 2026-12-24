@@ -619,7 +619,8 @@ board colours, and how plain check was animated.
   marches first; from the next square the clip starts part-way through its walk-in.
 - The defender turns to face the attacker, falls, lies a moment and sinks into the board.
   The winner then steps onto the square. En passant works the same way.
-- Click, Space or Esc skips. Full / Short / Off and reduced motion work as before.
+- Double-click, Space or Esc skips. Not a single click, and no click in the first second:
+  double-clicking the target square used to skip the fight it had just started. Full / Short / Off and reduced motion work as before.
 - Checkmate is shown as one extra fight (`getMateEvent`). chess.js never sees it.
 - Pieces beside a knight's path step aside (`stepAside`).
 - The coloured rings under pieces and over kings and queens are gone, as in the original.
@@ -651,6 +652,8 @@ bites and pats its belly. Her staff falls and stays on the square until the gole
 - The blow sound plays at each bite.
 - `pack_units.py` now cuts the few faces that joined the golems' wrists to their hips.
   They pulled a sheet between arm and hip whenever the arms went up, in the slam too.
+
+Signature fights play at 0.8× (`PACE`), after the user found the first one too fast to see.
 
 **A broken fight can't crash the game (2026-12-24).** The user's game went blank when a rook
 took a queen. Reproduced with a page left open while the models changed: new code, old golem

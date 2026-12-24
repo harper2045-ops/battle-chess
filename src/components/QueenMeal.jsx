@@ -216,7 +216,7 @@ export function QueenMeal({ event, mode, onBlow, onComplete }) {
         fighter={golem}
         groupRef={golemGroup}
         pinned
-        rate={actions.attacker === 'walk' ? WALK_RATE * plan.speed : plan.speed}
+        rate={actions.attacker === 'walk' ? WALK_RATE * plan.walkSpeed : plan.speed}
       />
       <Fighter
         action={actions.defender}

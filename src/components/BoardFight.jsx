@@ -86,7 +86,7 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
 }
 
 /**
- * Plays a capture on the board. Click, Space or Esc skips it. A signature fight that breaks
+ * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight that breaks
  * becomes an ordinary one; if that breaks too, the move just finishes.
  */
 export function BoardFight(props) {

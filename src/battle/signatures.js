@@ -13,6 +13,9 @@ export function signatureFor(event) {
   return null
 }
 
+/** Signature fights are jokes: played a little slower than animated, so nobody misses them. */
+const PACE = 0.8
+
 /** The golem swells while it fights, or it would be no bigger than its dinner. */
 export const GOLEM_GROWTH = 1.25
 const GROW_TIME = 0.5
@@ -30,16 +33,18 @@ const GRIP_TIME = 0.2
 export function planMeal(event, { mode = 'full', reach }) {
   if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
   if (!Number.isFinite(reach) || reach <= 0) throw new Error('Missing positive reach')
-  const speed = mode === 'full' ? 1 : SHORT_SPEED
+  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const speed = walkSpeed * PACE
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)
   const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
   const march = Math.max(0, distance - reach)
-  const mealAt = march / (MARCH_SPEED * speed)
+  const mealAt = march / (MARCH_SPEED * walkSpeed)
   const at = (seconds) => mealAt + seconds / speed
   const settleAt = at(timing.eat.duration)
   return {
     speed,
+    walkSpeed,
     from,
     target,
     to: squareToWorld(event.to),
