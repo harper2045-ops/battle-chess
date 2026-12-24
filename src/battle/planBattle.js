@@ -50,7 +50,7 @@ export function mixYaw(from, to, t) {
 }
 
 /** Distance walked `time` seconds into the clip. */
-function travelAt(path, time) {
+export function travelAt(path, time) {
   const at = clamp01(time / ((path.offsets.length - 1) * path.step)) * (path.offsets.length - 1)
   const index = Math.min(path.offsets.length - 2, Math.floor(at))
   return path.offsets[index] + (path.offsets[index + 1] - path.offsets[index]) * (at - index)

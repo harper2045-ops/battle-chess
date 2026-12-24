@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { GOLEM_GROWTH, mealPose, planMeal, signatureFor } from './signatures.js'
+import { DUEL_DISTANCE, GOLEM_GROWTH, duelPose, mealPose, planDuel, planMeal, signatureFor } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -15,11 +15,11 @@ const meal = (from, to, color = 'w') => ({
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2])
 
 describe('signature fights', () => {
-  it('is only for the rook taking the queen', () => {
+  it('is only for rook takes queen and knight takes knight', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe(a === 'r' && d === 'q' ? 'eat' : null)
+        expect(kind).toBe({ rq: 'eat', nn: 'duel' }[a + d] ?? null)
       }
     }
   })
@@ -71,5 +71,40 @@ describe('signature fights', () => {
     const event = meal('a1', 'a5')
     expect(planMeal(event, { mode: 'short', reach: REACH }).duration)
       .toBeLessThan(planMeal(event, { reach: REACH }).duration / 1.5)
+  })
+})
+
+describe('the knight who loses his limbs', () => {
+  const path = { step: timing.duel.duration, offsets: [0, 0] }
+  const duel = (color) => ({
+    id: 1,
+    attacker: { type: 'n', color },
+    defender: { type: 'n', color: color === 'w' ? 'b' : 'w' },
+    from: 'c3',
+    to: 'd5',
+    defenderSquare: 'd5',
+  })
+
+  it.each(['w', 'b'])('takes one limb at a time and ends on the square (%s)', (color) => {
+    const plan = planDuel(duel(color), { path })
+    expect(duelPose(plan, 0)).toMatchObject({
+      attacker: { action: 'walk' }, defender: { action: 'idle', lost: 0, sunk: 0 },
+    })
+    plan.cutsAt.forEach((cut, index) => {
+      expect(duelPose(plan, cut - 0.01).defender.lost).toBe(index)
+      expect(duelPose(plan, cut).defender.lost).toBe(index + 1)
+    })
+    const fighting = duelPose(plan, plan.cutsAt[0]).attacker.position
+    expect(flat(fighting, squareToWorld('d5'))).toBeCloseTo(DUEL_DISTANCE)
+    const end = duelPose(plan, plan.duration)
+    expect(flat(end.attacker.position, squareToWorld('d5'))).toBeCloseTo(0)
+    expect(end.defender).toMatchObject({ lost: 4, sunk: 1 })
+  })
+
+  it('sounds every blow in order, faster in short mode', () => {
+    const plan = planDuel(duel('w'), { path })
+    expect(plan.blowsAt).toHaveLength(7)
+    expect([...plan.blowsAt].sort((a, b) => a - b)).toEqual(plan.blowsAt)
+    expect(planDuel(duel('w'), { mode: 'short', path }).duration).toBeLessThan(plan.duration / 1.5)
   })
 })

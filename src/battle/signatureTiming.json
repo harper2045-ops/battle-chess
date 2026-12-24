@@ -11,6 +11,20 @@
     ],
     "gulped": 4.95
   },
+  "duel": {
+    "duration": 10.0,
+    "clashes": [
+      0.7,
+      2.75
+    ],
+    "cuts": [
+      1.5,
+      3.4,
+      5.5,
+      7.3
+    ],
+    "shove": 9.15
+  },
   "hands": {
     "w_r": {
       "left": "bone_9",

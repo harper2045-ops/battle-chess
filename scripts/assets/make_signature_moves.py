@@ -1,14 +1,17 @@
-"""Hand-animated motions for the one-off fights of the 1988 game. First: the rook golem eats the queen.
+"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, and the knight who loses his limbs.
 
-Two clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
+The clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
 AssetFurnace's own retarget, like every other move:
   eat       the golem spreads its arms, grabs, lifts, takes three bites, pats its belly
   struggle  the queen kicks and flails in its fists (a loop)
+  duel      the winning knight takes the other apart, one limb at a time
+  limbless  the losing knight fights on with whatever he has left
+duel and limbless share one clock. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
-    ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py
+    ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
 Writes <unit>_eat.glb / <unit>_struggle.glb next to the other moves and the moments of the
-meal to src/battle/signatureTiming.json. Then run pack_units.py for the rooks and queens.
+meal to src/battle/signatureTiming.json. Then run pack_units.py for the rooks, queens and knights.
 """
 import json
 import os
@@ -99,7 +102,8 @@ class Body:
     def bone(self, a, b):
         return self.rest[J[b]] - self.rest[J[a]]
 
-    def pose(self, hips, lean, head, hands, palms, feet, knees=(Z, Z), hip_turn=None, elbow_out=1.0):
+    def pose(self, hips, lean, head, hands, palms, feet, knees=(Z, Z), hip_turn=None, elbow_out=1.0,
+             look=None, hand_turns=None, foot_turn=None):
         rot = {}
         base = np.eye(3) if hip_turn is None else hip_turn
         at = {"Hips": hips}
@@ -109,7 +113,7 @@ class Body:
             rot[name] = base @ turn(X, lean * (0.55 + 0.225 * i))
         chest = rot["Chest"]
         rot["Neck1"] = rot["Neck2"] = chest @ turn(X, head * 0.45)
-        rot["Head"] = chest @ turn(X, head)
+        rot["Head"] = chest @ turn(X, head) if look is None else chest @ turn(Y, look) @ turn(X, head)
         for name in ["Spine1", "Spine2", "Chest", "Neck1", "Neck2", "Head"]:
             parent = "Hips" if name == "Spine1" else {"Spine2": "Spine1", "Chest": "Spine2", "Neck1": "Chest",
                                                       "Neck2": "Neck1", "Head": "Neck2"}[name]
@@ -127,6 +131,8 @@ class Body:
             rot[side + "Arm"] = frame(d1, hinge) @ frame(out, home).T
             rot[side + "ForeArm"] = frame(d2, hinge) @ frame(out, home).T
             rot[side + "Hand"] = frame(d2 * 0.6 + chest @ Z * 0.4, palms[i]) @ frame(out, -Y).T
+            if hand_turns is not None:
+                rot[side + "Hand"] = hand_turns[i]
             hip = hips + rot["Hips"] @ self.bone("Hips", side + "Leg")
             upper, lower = (np.linalg.norm(self.bone(side + a, side + b))
                             for a, b in (("Leg", "Shin"), ("Shin", "Foot")))
@@ -135,6 +141,8 @@ class Body:
             rot[side + "Leg"] = frame(d1, hinge) @ frame(-Y, X).T
             rot[side + "Shin"] = frame(d2, hinge) @ frame(-Y, X).T
             rot[side + "Foot"] = base if hip_turn is None else rot[side + "Shin"]
+            if foot_turn is not None:
+                rot[side + "Foot"] = foot_turn
         full = np.empty((77, 3, 3))
         joints = np.empty((77, 3))
         joints[0] = hips
@@ -172,11 +180,174 @@ def struggle(body):
         yield body.pose(hips, 6 * s(a), 14 * s(2 * a + 1), hands, [Z, Z], feet, hip_turn=np.eye(3))
 
 
+# --- The knight who loses his limbs -------------------------------------------------
+
+# Moments of the duel, in seconds. The blades meet twice; the cuts take the loser's left
+# arm (with the shield), right arm (with the sword), right leg and left leg.
+CLASHES, CUTS, SHOVE, DUEL_END = [0.7, 2.75], [1.5, 3.4, 5.5, 7.3], 9.15, 10.0
+
+# How sword and shield sit in a hand, in the T-pose (measured on both knights' retargeted
+# clips; they agree within a few degrees).
+SWORD = np.array([-0.911, -0.284, -0.255]), np.array([-0.375, 0.533, 0.748])  # blade, flat side
+SHIELD = np.array([0.918, -0.265, -0.217]), np.array([0.337, 0.666, 0.641])  # point, front
+
+# Controls and where they rest. Hands, feet and the blade are in metres and directions in
+# front of the fighter: left, up, forward.
+GUARD = {
+    "hips": (0, -0.06, 0), "yaw": -18, "lean": 4, "tilt": 0, "nod": 4, "look": 14, "topple": 0,
+    "left": (0.28, 1.06, 0.34), "shield": (-0.1, -0.9, 0.3),
+    "right": (-0.32, 1.08, 0.26), "blade": (0.15, 0.75, 0.6),
+    "lfoot": (0.13, 0, 0.17), "rfoot": (-0.15, 0, -0.17),
+}
+
+# Each key names only what changes; everything else holds.
+DUEL = {
+    0.0: {},
+    0.4: {"right": (-0.15, 1.30, 0.30), "blade": (0.6, 0.75, 0.3)},
+    CLASHES[0]: {"right": (-0.10, 1.28, 0.44), "blade": (0.3, 0.6, 0.75), "lean": 9},
+    1.15: {"right": (-0.36, 1.68, -0.02), "blade": (-0.1, 0.6, -0.8), "yaw": -30, "lean": -6},
+    CUTS[0]: {"right": (-0.27, 1.26, 0.50), "blade": (0.0, 0.05, 1), "yaw": 0, "lean": 14, "hips": (0, -0.10, 0.06)},
+    1.68: {"right": (-0.24, 0.82, 0.40), "blade": (0.1, -0.5, 0.85), "lean": 18},
+    2.2: GUARD,
+    CLASHES[1]: {"right": (-0.10, 1.34, 0.40), "blade": (0.45, 0.7, 0.55), "lean": -4},
+    3.08: {"right": (-0.34, 1.62, 0.0), "blade": (-0.6, 0.6, -0.5), "yaw": -34, "lean": 0},
+    CUTS[1]: {"right": (0.08, 1.28, 0.48), "blade": (0.28, 0.0, 0.96), "yaw": 14, "lean": 12, "hips": (0, -0.10, 0.06)},
+    3.58: {"right": (0.28, 1.0, 0.36), "blade": (0.85, -0.3, 0.45), "yaw": 20},
+    # He thinks that is that, and lowers his sword. Then he is kicked, twice.
+    4.0: {**GUARD, "right": (-0.42, 0.90, 0.10), "blade": (-0.55, -0.75, 0.35), "left": (0.32, 0.92, 0.20), "hips": (0, -0.03, 0)},
+    4.12: {},
+    4.28: {"hips": (0, -0.05, -0.08), "lean": 14, "nod": 24},
+    4.6: {"hips": (0, -0.03, 0), "lean": 2, "nod": 10},
+    4.72: {},
+    4.88: {"hips": (0, -0.05, -0.08), "lean": 14, "nod": 24},
+    5.2: {"right": (-0.46, 1.12, 0.02), "blade": (-0.8, 0.2, -0.5), "yaw": -40, "lean": 6, "hips": (0, -0.14, 0), "nod": 14},
+    CUTS[2]: {"right": (-0.08, 0.86, 0.50), "blade": (0.3, -0.12, 0.95), "yaw": 0, "lean": 24, "hips": (0, -0.20, 0.06)},
+    5.66: {"right": (0.28, 0.86, 0.38), "blade": (0.9, 0.0, 0.4), "yaw": 20},
+    6.2: GUARD,
+    6.55: {},
+    6.68: {"hips": (0, -0.05, -0.07), "lean": -10},
+    7.0: {"right": (0.30, 1.05, 0.26), "blade": (0.85, 0.15, -0.3), "yaw": 26, "lean": 8, "hips": (0, -0.14, 0)},
+    CUTS[3]: {"right": (0.02, 0.86, 0.50), "blade": (-0.16, -0.12, 0.97), "yaw": 2, "lean": 24, "hips": (0, -0.20, 0.06)},
+    7.46: {"right": (-0.42, 0.90, 0.34), "blade": (-0.85, 0.0, 0.5), "yaw": -26},
+    # Looks down at what is left of him, and shakes his head at the offer of a draw.
+    8.0: {**GUARD, "right": (-0.42, 0.90, 0.08), "blade": (-0.55, -0.75, 0.35), "left": (0.32, 0.92, 0.20),
+          "hips": (0, -0.03, 0), "yaw": -8, "look": 8, "nod": 30},
+    8.25: {"look": 26}, 8.45: {"look": -12}, 8.65: {"look": 22}, 8.8: {"look": 4},
+    8.98: {"rfoot": (-0.07, 0.42, 0.24), "lean": -8, "hips": (0.05, -0.05, 0)},
+    SHOVE: {"rfoot": (-0.04, 0.48, 0.90), "lean": -14, "hips": (0.05, -0.06, 0.10)},
+    9.3: {"rfoot": (-0.06, 0.40, 0.55)},
+    9.6: {"rfoot": GUARD["rfoot"], "lean": 2, "hips": (0, -0.03, 0)},
+    DUEL_END: {"nod": 6, "look": 0, "yaw": 0},
+}
+
+# How far his hips sink when he has no legs left to stand on.
+GROUNDED = -0.74
+LIMBLESS = {
+    0.0: {},
+    0.4: {"right": (-0.36, 1.66, 0.0), "blade": (-0.1, 0.6, -0.8), "yaw": -30, "lean": -4},
+    CLASHES[0]: {"right": (-0.12, 1.32, 0.46), "blade": (0.25, 0.5, 0.8), "yaw": 0, "lean": 12},
+    1.15: GUARD,
+    CUTS[0]: {},
+    1.62: {"lean": -10, "tilt": 8, "yaw": 14, "nod": -8},
+    # "'Tis but a scratch."
+    2.0: {"lean": 0, "tilt": 0, "look": 58, "nod": 22},
+    2.3: {},
+    2.52: {"right": (-0.36, 1.66, 0.0), "blade": (-0.1, 0.6, -0.8), "yaw": -30, "look": 14, "nod": 4},
+    CLASHES[1]: {"right": (-0.10, 1.32, 0.48), "blade": (0.25, 0.5, 0.8), "yaw": 0, "lean": 14},
+    3.1: {"right": (-0.28, 1.22, 0.34), "blade": (0.0, 0.4, 0.9), "lean": 6},
+    CUTS[1]: {},
+    3.52: {"lean": -10, "tilt": -8, "yaw": -14, "nod": -8},
+    3.75: {"lean": 0, "tilt": 0, "yaw": 0, "look": -55, "nod": 22},
+    3.95: {"look": 0, "nod": 6, "rfoot": (-0.10, 0.36, 0.10), "lean": -6, "hips": (0.06, -0.05, 0)},
+    4.15: {"rfoot": (-0.06, 0.55, 0.82), "lean": -18},
+    4.4: {"rfoot": (-0.10, 0.34, 0.05), "lean": -4},
+    4.55: {},
+    4.75: {"rfoot": (-0.06, 0.55, 0.82), "lean": -18},
+    5.05: {"rfoot": (-0.14, 0, 0.0), "lean": 4, "hips": (0, -0.05, 0)},
+    CUTS[2]: {},
+    5.66: {"hips": (0.08, -0.08, 0), "tilt": -12, "lean": 10, "lfoot": (0.10, 0, 0.0), "nod": 26},
+    5.9: {"tilt": 0, "lean": 4, "nod": 4},
+    6.4: {"lean": -8, "hips": (0.08, -0.05, 0.02)},
+    # Butts him with his helmet.
+    6.6: {"lean": 34, "nod": 24, "hips": (0.08, -0.08, 0.12), "lfoot": (0.10, 0, 0.08)},
+    6.9: {"lean": 2, "nod": 0, "hips": (0.08, -0.05, 0.02), "lfoot": (0.10, 0, 0.0)},
+    CUTS[3]: {},
+    7.52: {"hips": (0, GROUNDED, 0), "lean": 6},
+    7.62: {"hips": (0, GROUNDED + 0.07, 0), "lean": -4},
+    7.74: {"hips": (0, GROUNDED, 0), "lean": 4, "nod": -14},
+    8.0: {"tilt": 9, "look": 14}, 8.25: {"tilt": -9, "look": -14}, 8.5: {"tilt": 9, "look": 14},
+    8.75: {"tilt": -6, "look": -8}, 8.95: {"tilt": 0, "look": 0},
+    SHOVE: {},
+    9.32: {"topple": 50, "hips": (0, GROUNDED + 0.02, -0.10)},
+    9.5: {"topple": 84, "hips": (0, GROUNDED - 0.06, -0.20)},
+    9.6: {"topple": 78},
+    9.7: {"topple": 84},
+    DUEL_END: {},
+}
+
+
+def follow(keys):
+    """One smooth curve through all controls; a key repeats whatever it doesn't name."""
+    now, rows = dict(GUARD), []
+    for t in sorted(keys):
+        now = {**now, **keys[t]}
+        rows.append(np.concatenate([np.atleast_1d(np.array(now[name], float)) for name in GUARD]))
+    curve = PchipInterpolator(sorted(keys), np.array(rows))
+    sizes = np.cumsum([np.size(GUARD[name]) for name in GUARD])[:-1]
+    return lambda t: dict(zip(GUARD, np.split(curve(t), sizes)))
+
+
+def grip(held, along, flat):
+    """Hand turn that points the thing it holds `along`, its flat side towards `flat`."""
+    return frame(along, flat) @ frame(*held).T
+
+
+def knight(body, keys, extra=None):
+    at = follow(keys)
+    for t in np.arange(0, DUEL_END + 1e-6, 1 / FPS):
+        k = at(t)
+        if extra:
+            extra(t, k)
+        base = turn(Y, k["yaw"][0]) @ turn(X, -k["topple"][0]) @ turn(Z, k["tilt"][0])
+        hips = body.rest[0] + k["hips"]
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        legless = k["hips"][1] < -0.4
+        if legless:  # Only the stumps are left: keep them straight under the body.
+            ankles = [hips + base @ np.array([x, -0.93, 0.0]) for x in (0.10, -0.10)]
+        turns = [grip(SHIELD, k["shield"], Z), grip(SWORD, k["blade"], X)]
+        yield body.pose(hips, k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=base, look=k["look"][0], hand_turns=turns, foot_turn=base if legless else np.eye(3))
+
+
+def duel(body):
+    yield from knight(body, DUEL)
+
+
+def limbless(body):
+    def stumps(t, k):
+        """Stumps wave about; the one-legged stretch is hopped."""
+        for i, (side, sign) in enumerate((("left", 1), ("right", -1))):
+            if t > CUTS[i]:
+                wave = np.sin(2 * np.pi * (t - CUTS[i]) / 0.42)
+                hips = body.rest[0] + k["hips"]
+                k[side] = hips + [sign * 0.60, 0.22 + 0.22 * wave, 0.12]
+        if CUTS[2] + 0.4 < t < 6.55 or 6.75 < t < CUTS[3]:
+            hop = abs(np.sin(np.pi * (t - CUTS[2] - 0.4) / 0.32))
+            k["hips"] = k["hips"] + [0, 0.10 * hop, 0]
+            k["lfoot"] = k["lfoot"] + [0, 0.10 * hop, 0]
+    yield from knight(body, LIMBLESS, stumps)
+
+
+CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n")}
+
+
 def main():
     CLIPS.mkdir(parents=True, exist_ok=True)
     body = Body()
     jobs = []
-    for name, make, piece in (("eat", eat, "r"), ("struggle", struggle, "q")):
+    only = sys.argv[1].split(",") if len(sys.argv) > 1 else list(CLIPS_BY_NAME)
+    for name in only:
+        make, piece = CLIPS_BY_NAME[name]
         rots, joints = map(np.array, zip(*make(body)))
         path = CLIPS / f"{name}.npz"
         np.savez_compressed(path, **pack(rots, joints))
@@ -194,6 +365,7 @@ def main():
         print(out.name, "ok" if ok else "FAILED " + log[-600:], flush=True)
     TIMING.write_text(json.dumps({"eat": {"duration": DURATION, "grab": GRAB, "lifted": LIFTED, "tipped": TIPPED,
                                           "bites": BITES, "gulped": GULPED},
+                                  "duel": {"duration": DUEL_END, "clashes": CLASHES, "cuts": CUTS, "shove": SHOVE},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)

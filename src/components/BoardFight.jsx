@@ -8,6 +8,7 @@ import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, measurePath, useFighter } from '../battle/useFighter.js'
 import { FightGuard } from './FightGuard.jsx'
 import { Fighter } from './Fighter.jsx'
+import { KnightDuel } from './KnightDuel.jsx'
 import { QueenMeal } from './QueenMeal.jsx'
 import { BOARD_SURFACE_Y, WALK_RATE } from './fightStage.js'
 
@@ -85,6 +86,8 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
   )
 }
 
+const SIGNATURES = { eat: QueenMeal, duel: KnightDuel }
+
 /**
  * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight that breaks
  * becomes an ordinary one; if that breaks too, the move just finishes.
@@ -96,7 +99,8 @@ export function BoardFight(props) {
       <StandardFight {...props} />
     </FightGuard>
   )
-  return signatureFor(event) === 'eat'
-    ? <FightGuard fallback={ordinary}><QueenMeal {...props} /></FightGuard>
+  const Signature = SIGNATURES[signatureFor(event)]
+  return Signature
+    ? <FightGuard fallback={ordinary}><Signature {...props} /></FightGuard>
     : ordinary
 }

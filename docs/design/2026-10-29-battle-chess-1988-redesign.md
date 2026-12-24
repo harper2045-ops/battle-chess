@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen so far |
+| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen, knight dismembers knight |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -660,8 +660,19 @@ took a queen. Reproduced with a page left open while the models changed: new cod
 without its `eat` clip, one uncaught error. `FightGuard.jsx` now falls back from a signature
 fight to the ordinary fight, and from that to simply finishing the move.
 
-Next, by what the sources confirm: knight vs knight (the Black Knight who loses his limbs),
-rook vs pawn (smashes his head), king vs bishop (Indiana Jones and the swordsman).
+**2. The knight who loses his limbs** (knight takes knight, both colours, about 13 s after
+the walk; Short is 1.8×). The blades meet, the loser's shield arm goes, he glances at the
+stump and attacks again; his sword arm goes, he kicks; one leg goes, he hops and butts with
+his helmet; the last leg goes and he rocks on the board until he is pushed over.
+
+- 1988 fact: the fight parodies Monty Python's Black Knight, who loses his limbs. The order
+  is the film's. The final push is ours. No blood: the cut ends are plain dark red discs.
+- Motions: `duel` and `limbless` in `make_signature_moves.py`, on one shared clock.
+- `limbs.js` sorts the model's triangles into body and limbs when a duel starts, so the
+  model files need no cutting. `flyingLimb.js` throws each limb and lays it flat on the
+  board. Sword and shield go with the arm that holds them.
+
+Next, by what the sources confirm: rook vs pawn (smashes his head), king vs bishop (Indiana Jones and the swordsman).
 
 ## Audio pipeline (from the user's local setup)
 
