@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen, knight dismembers knight |
+| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -672,7 +672,18 @@ his helmet; the last leg goes and he rocks on the board until he is pushed over.
   model files need no cutting. `flyingLimb.js` throws each limb and lays it flat on the
   board. Sword and shield go with the arm that holds them.
 
-Next, by what the sources confirm: rook vs pawn (smashes his head), king vs bishop (Indiana Jones and the swordsman).
+**3. The rook golem smashes the pawn's head** (both colours, about 9.5 s after the walk; Short
+is 1.8×). The pawn pokes the golem twice, to no effect. The golem hammers the pawn's helmet down
+into his chest, leans over to look while he reels about, then flattens him with both fists
+and claps the dust off its hands.
+
+- 1988 fact: the rook smashes the pawn's head. The pokes, the reeling, the flattening and
+  the dusting are ours. No blood.
+- Motions: `smash` and `poke` in `make_signature_moves.py`, on one shared clock.
+- `PawnSmash.jsx` pushes the head bone down and then squashes the whole pawn. Spear and
+  shield are thrown clear with `flyingLimb.js`.
+
+Next, by what the sources confirm: king vs bishop (Indiana Jones and the swordsman).
 
 ## Audio pipeline (from the user's local setup)
 

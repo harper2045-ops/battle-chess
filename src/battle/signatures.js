@@ -4,13 +4,15 @@ import timing from './signatureTiming.json'
 
 /**
  * One-off fights for one attacker and one victim, as in the 1988 game. So far: the rook
- * golem picks up the queen and eats her, and one knight takes another apart, limb by limb.
+ * golem picks up the queen and eats her, or smashes a pawn's head, and one knight takes another
+ * apart, limb by limb.
  * Same idea as planBattle: a timetable, and a pose for any moment of it. Pure maths, no WebGL.
  */
 
 export function signatureFor(event) {
   if (event.attacker.type === 'r' && event.defender.type === 'q') return 'eat'
   if (event.attacker.type === 'n' && event.defender.type === 'n') return 'duel'
+  if (event.attacker.type === 'r' && event.defender.type === 'p') return 'smash'
   return null
 }
 
@@ -64,6 +66,28 @@ export function planMeal(event, { mode = 'full', reach }) {
   }
 }
 
+/** The golem walks up, swells, plays `clip`, and shrinks again as it steps onto the square. */
+function golemPose(plan, startAt, clip, elapsed) {
+  const forward = yawTowards(plan.from, plan.target)
+  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+  const pose = {
+    action: clip,
+    position: plan.stand,
+    yaw: mixYaw(plan.homeYaw.attacker, forward, elapsed / 0.2),
+    scale: 1 + (GOLEM_GROWTH - 1)
+      * (smooth((elapsed - startAt) / (GROW_TIME / plan.speed)) - smooth(settle)),
+  }
+  if (elapsed < startAt) {
+    pose.action = 'walk'
+    pose.position = mix(plan.from, plan.stand, elapsed / startAt)
+  } else if (settle > 0) {
+    pose.action = settle < 0.85 ? 'walk' : 'idle'
+    pose.position = mix(plan.stand, plan.to, smooth(settle))
+    pose.yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
+  }
+  return pose
+}
+
 /**
  * Attacker: action, position, yaw, scale. Queen: action, yaw, `held` (0 standing, 1 in the
  * fists), `tipped` (0 upright, 1 head at the golem's mouth), `swallowed` (0 to 1).
@@ -72,19 +96,6 @@ export function mealPose(plan, elapsed) {
   const { speed } = plan
   const during = (start, seconds) => smooth((elapsed - start) / (seconds / speed))
   const forward = yawTowards(plan.from, plan.target)
-  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
-
-  let action = 'eat'
-  let position = plan.stand
-  let yaw = mixYaw(plan.homeYaw.attacker, forward, elapsed / 0.2)
-  if (elapsed < plan.mealAt) {
-    action = 'walk'
-    position = mix(plan.from, plan.stand, elapsed / plan.mealAt)
-  } else if (settle > 0) {
-    action = settle < 0.85 ? 'walk' : 'idle'
-    position = mix(plan.stand, plan.to, smooth(settle))
-    yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
-  }
 
   const swallowed = plan.bitesAt.reduce(
     (sum, bite, index) =>
@@ -92,12 +103,7 @@ export function mealPose(plan, elapsed) {
     0,
   )
   return {
-    attacker: {
-      action,
-      position,
-      yaw,
-      scale: 1 + (GOLEM_GROWTH - 1) * (during(plan.mealAt, GROW_TIME) - smooth(settle)),
-    },
+    attacker: golemPose(plan, plan.mealAt, 'eat', elapsed),
     defender: {
       action: elapsed < plan.grabAt ? 'idle' : 'struggle',
       yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.grabAt)),
@@ -179,6 +185,63 @@ export function duelPose(plan, elapsed) {
       yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.duelAt)),
       lost: plan.cutsAt.filter((cut) => elapsed >= cut).length,
       sunk: smooth((elapsed - plan.sinkAt) / (SINK_TIME / speed)),
+    },
+  }
+}
+
+/** Seconds the blows take to drive the head in, and to flatten him. */
+const BONK_TIME = 0.09
+const SLAM_TIME = 0.08
+
+/** @param options.reach how far ahead the golem's fist lands, in squares at full growth */
+export function planSmash(event, { mode = 'full', reach }) {
+  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
+  if (!Number.isFinite(reach) || reach <= 0) throw new Error('Missing positive reach')
+  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const speed = walkSpeed * PACE
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  const march = Math.max(0, distance - reach)
+  const smashAt = march / (MARCH_SPEED * walkSpeed)
+  const at = (seconds) => smashAt + seconds / speed
+  const { pokes, bonk, slam, duration } = timing.smash
+  const settleAt = at(duration)
+  return {
+    speed,
+    walkSpeed,
+    from,
+    target,
+    to: squareToWorld(event.to),
+    stand: mix(from, target, march / distance),
+    smashAt,
+    bonkAt: at(bonk),
+    slamAt: at(slam),
+    blowsAt: [...pokes, bonk, slam].map(at),
+    settleAt,
+    duration: settleAt + 0.8 / speed,
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
+    },
+  }
+}
+
+/**
+ * Attacker as in mealPose. Pawn: action, yaw, `sunken` (0 to 1: helmet driven into his
+ * chest), `flat` (0 standing, 1 a pancake) and `gone` (0 to 1: sinking into the board).
+ */
+export function smashPose(plan, elapsed) {
+  const during = (start, seconds) => smooth((elapsed - start) / (seconds / plan.speed))
+  const forward = yawTowards(plan.from, plan.target)
+  return {
+    attacker: golemPose(plan, plan.smashAt, 'smash', elapsed),
+    defender: {
+      action: elapsed < plan.smashAt ? 'idle' : 'poke',
+      yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, Math.max(plan.smashAt, 0.2))),
+      sunken: during(plan.bonkAt, BONK_TIME),
+      flat: during(plan.slamAt, SLAM_TIME),
+      gone: during(plan.settleAt - 0.3 / plan.speed, 0.6),
     },
   }
 }

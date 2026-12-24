@@ -8,6 +8,7 @@ import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, findRoot, useFighter } from '../battle/useFighter.js'
 import { Fighter } from './Fighter.jsx'
 import { BOARD_SURFACE_Y, WALK_RATE } from './fightStage.js'
+import { highestBone, palm } from './bodyParts.js'
 
 const UP = new Vector3(0, 1, 0)
 const RIGHT = new Vector3(1, 0, 0)
@@ -18,34 +19,6 @@ const MOUTH_FORWARD = 0.13
 const SQUEEZE = 0.25
 /** Clipping plane distance that hides nothing. */
 const NOWHERE = 1000
-
-function highestBone(actor) {
-  let best = null
-  let top = -Infinity
-  const at = new Vector3()
-  actor.traverse((node) => {
-    if (!node.isBone) return
-    node.getWorldPosition(at)
-    if (at.y > top) {
-      top = at.y
-      best = node
-    }
-  })
-  return best
-}
-
-/** Middle of the hand: the wrist and the bones it carries. */
-function palm(hand, out) {
-  hand.getWorldPosition(out)
-  const at = new Vector3()
-  let count = 1
-  for (const child of hand.children) {
-    if (!child.isBone) continue
-    out.add(child.getWorldPosition(at))
-    count += 1
-  }
-  return out.divideScalar(count)
-}
 
 /** Finds the golem's fists and mouth, and how far ahead the fists close. */
 function measureGolem({ actor, animations }, key) {

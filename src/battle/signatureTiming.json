@@ -25,6 +25,15 @@
     ],
     "shove": 9.15
   },
+  "smash": {
+    "duration": 7.6,
+    "pokes": [
+      0.8,
+      1.4
+    ],
+    "bonk": 3.1,
+    "slam": 5.3
+  },
   "hands": {
     "w_r": {
       "left": "bone_9",

@@ -9,6 +9,7 @@ import { clipOf, measurePath, useFighter } from '../battle/useFighter.js'
 import { FightGuard } from './FightGuard.jsx'
 import { Fighter } from './Fighter.jsx'
 import { KnightDuel } from './KnightDuel.jsx'
+import { PawnSmash } from './PawnSmash.jsx'
 import { QueenMeal } from './QueenMeal.jsx'
 import { BOARD_SURFACE_Y, WALK_RATE } from './fightStage.js'
 
@@ -86,7 +87,7 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
   )
 }
 
-const SIGNATURES = { eat: QueenMeal, duel: KnightDuel }
+const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash }
 
 /**
  * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight that breaks

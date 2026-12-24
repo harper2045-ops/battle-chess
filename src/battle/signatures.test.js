@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { DUEL_DISTANCE, GOLEM_GROWTH, duelPose, mealPose, planDuel, planMeal, signatureFor } from './signatures.js'
+import { DUEL_DISTANCE, GOLEM_GROWTH, duelPose, mealPose, planDuel, planMeal, planSmash, signatureFor, smashPose } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -15,11 +15,11 @@ const meal = (from, to, color = 'w') => ({
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2])
 
 describe('signature fights', () => {
-  it('is only for rook takes queen and knight takes knight', () => {
+  it('is only for the pairs with a joke of their own', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe({ rq: 'eat', nn: 'duel' }[a + d] ?? null)
+        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel' }[a + d] ?? null)
       }
     }
   })
@@ -106,5 +106,27 @@ describe('the knight who loses his limbs', () => {
     expect(plan.blowsAt).toHaveLength(7)
     expect([...plan.blowsAt].sort((a, b) => a - b)).toEqual(plan.blowsAt)
     expect(planDuel(duel('w'), { mode: 'short', path }).duration).toBeLessThan(plan.duration / 1.5)
+  })
+})
+
+describe('the golem smashes the pawn', () => {
+  const smash = (from, to, color) => ({ ...meal(from, to, color), defender: { type: 'p', color: color === 'w' ? 'b' : 'w' } })
+
+  it.each([['a1', 'a8', 'w'], ['d4', 'e4', 'b']])('head first, then the rest: %s to %s', (from, to, color) => {
+    const plan = planSmash(smash(from, to, color), { reach: REACH })
+    expect(smashPose(plan, 0)).toMatchObject({
+      attacker: { action: 'walk', scale: 1 },
+      defender: { action: 'idle', sunken: 0, flat: 0, gone: 0 },
+    })
+    const bonk = smashPose(plan, plan.bonkAt)
+    expect(flat(bonk.attacker.position, squareToWorld(to))).toBeCloseTo(REACH)
+    expect(bonk.attacker.scale).toBeCloseTo(GOLEM_GROWTH)
+    expect(bonk.defender.sunken).toBe(0)
+    expect(smashPose(plan, plan.slamAt).defender).toMatchObject({ sunken: 1, flat: 0 })
+    expect(smashPose(plan, plan.slamAt + 0.5).defender).toMatchObject({ flat: 1, gone: 0 })
+    const end = smashPose(plan, plan.duration)
+    expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
+    expect(end.attacker.scale).toBeCloseTo(1)
+    expect(end.defender.gone).toBe(1)
   })
 })

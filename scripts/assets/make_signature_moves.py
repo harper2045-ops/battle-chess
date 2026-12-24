@@ -1,4 +1,4 @@
-"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, and the knight who loses his limbs.
+"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, and the golem smashing a pawn.
 
 The clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
 AssetFurnace's own retarget, like every other move:
@@ -6,12 +6,14 @@ AssetFurnace's own retarget, like every other move:
   struggle  the queen kicks and flails in its fists (a loop)
   duel      the winning knight takes the other apart, one limb at a time
   limbless  the losing knight fights on with whatever he has left
-duel and limbless share one clock. The limbs themselves come off in the game (limbs.js).
+  smash     the golem ignores two pokes, hammers the pawn's head in, then flattens him
+  poke      the pawn pokes, looks up, and reels about with his helmet in his chest
+duel and limbless share one clock, and so do smash and poke. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
     ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
 Writes <unit>_eat.glb / <unit>_struggle.glb next to the other moves and the moments of the
-meal to src/battle/signatureTiming.json. Then run pack_units.py for the rooks, queens and knights.
+meal to src/battle/signatureTiming.json. Then run pack_units.py for the rooks, queens, knights and pawns.
 """
 import json
 import os
@@ -286,15 +288,15 @@ LIMBLESS = {
 }
 
 
-def follow(keys):
+def follow(keys, rest=GUARD):
     """One smooth curve through all controls; a key repeats whatever it doesn't name."""
-    now, rows = dict(GUARD), []
+    now, rows = dict(rest), []
     for t in sorted(keys):
         now = {**now, **keys[t]}
-        rows.append(np.concatenate([np.atleast_1d(np.array(now[name], float)) for name in GUARD]))
+        rows.append(np.concatenate([np.atleast_1d(np.array(now[name], float)) for name in rest]))
     curve = PchipInterpolator(sorted(keys), np.array(rows))
-    sizes = np.cumsum([np.size(GUARD[name]) for name in GUARD])[:-1]
-    return lambda t: dict(zip(GUARD, np.split(curve(t), sizes)))
+    sizes = np.cumsum([np.size(rest[name]) for name in rest])[:-1]
+    return lambda t: dict(zip(rest, np.split(curve(t), sizes)))
 
 
 def grip(held, along, flat):
@@ -338,7 +340,97 @@ def limbless(body):
     yield from knight(body, LIMBLESS, stumps)
 
 
-CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n")}
+# --- The golem smashes the pawn's head ------------------------------------------------
+
+POKES, BONK, SLAM, SMASH_END = [0.8, 1.4], 3.1, 5.3, 7.6
+
+STONE = {
+    "hips": (0, -0.02, 0), "yaw": 0, "lean": 0, "nod": 0, "look": 0,
+    "left": (0.36, 0.85, 0.10), "right": (-0.36, 0.85, 0.10),
+}
+SMASH = {
+    0.0: {},
+    POKES[0]: {},
+    # Something is tickling him.
+    1.15: {"nod": 34, "lean": 6},
+    1.75: {},
+    2.05: {"nod": 26},
+    2.3: {"right": (-0.40, 1.35, 0.10)},
+    2.7: {"right": (-0.30, 1.62, 0.30), "lean": -10, "yaw": -12, "nod": 40},
+    2.92: {},
+    BONK: {"right": (-0.02, 1.02, 0.60), "lean": 22, "yaw": 10, "nod": 24, "hips": (0, -0.10, 0)},
+    3.35: {},
+    # Leans over to see what that did.
+    3.8: {"right": (-0.36, 0.95, 0.14), "yaw": 0, "lean": 16, "look": 16, "nod": 28, "hips": (0, -0.04, 0)},
+    4.2: {"look": -16},
+    4.5: {"look": 0},
+    4.95: {"left": (0.28, 1.62, 0.28), "right": (-0.28, 1.62, 0.28), "lean": -14, "nod": 44, "hips": (0, -0.03, 0)},
+    5.1: {},
+    SLAM: {"left": (0.13, 0.42, 0.62), "right": (-0.13, 0.42, 0.62), "lean": 44, "nod": 6, "hips": (0, -0.30, 0)},
+    5.8: {},
+    6.25: {"left": (0.20, 1.10, 0.36), "right": (-0.20, 1.10, 0.36), "lean": 6, "nod": 26, "hips": (0, -0.03, 0)},
+    # Claps the dust off his hands.
+    6.4: {"left": (0.05, 1.22, 0.40), "right": (-0.05, 1.04, 0.40)},
+    6.6: {"left": (0.05, 1.04, 0.40), "right": (-0.05, 1.22, 0.40)},
+    6.8: {"left": (0.05, 1.22, 0.40), "right": (-0.05, 1.04, 0.40)},
+    7.0: {"left": (0.20, 1.10, 0.36), "right": (-0.20, 1.10, 0.36)},
+    SMASH_END: dict(STONE),
+}
+
+# The spear's point and flat side, the round shield's front and the way his fingers go.
+SPEAR = np.array([0.911, 0.306, 0.244]), np.array([-0.377, 0.539, 0.742])
+ROUND_SHIELD = np.array([0.29, 0.69, 0.64]), X
+MARCHER = {
+    "hips": (0, -0.07, 0), "yaw": -20, "lean": 2, "tilt": 0, "nod": -12, "look": 16,
+    "left": (0.24, 1.10, 0.32), "front": (0.1, 0.1, 1.0),
+    "right": (-0.26, 0.98, -0.16), "point": (0.12, 0.45, 0.9),
+    "lfoot": (0.13, 0, 0.14), "rfoot": (-0.15, 0, -0.18),
+}
+POKED = {"right": (-0.24, 1.06, 0.06), "lean": 12, "yaw": 0, "hips": (0, -0.10, 0.05)}
+POKE = {
+    0.0: {},
+    0.55: {"right": (-0.28, 0.98, -0.26), "lean": -4},
+    POKES[0]: POKED,
+    1.12: {**MARCHER, "right": (-0.28, 0.98, -0.26), "lean": -4},
+    POKES[1]: POKED,
+    1.7: dict(MARCHER),
+    # Slowly looks up, and gets behind his shield.
+    2.2: {"nod": -34, "lean": -6},
+    2.75: {"left": (0.12, 1.40, 0.26), "front": (0.0, 0.7, 0.7), "hips": (0, -0.14, 0), "lean": -2, "point": (0.0, 0.9, 0.3)},
+    2.95: {"left": (0.24, 1.14, 0.28), "front": (0.1, 0.1, 1.0)},
+    BONK - 0.02: {},
+    BONK + 0.08: {"hips": (0, -0.26, 0), "nod": 0, "lean": 4, "look": 0, "yaw": 0},
+    3.4: {"hips": (0, -0.07, 0), "left": (0.40, 0.95, 0.16), "right": (-0.40, 0.95, 0.10), "point": (-0.3, 0.9, 0.2)},
+    # Dizzy.
+    3.65: {"tilt": 12, "lean": 6}, 3.95: {"tilt": -2, "lean": -8}, 4.25: {"tilt": -12, "lean": 2},
+    4.55: {"tilt": 2, "lean": 9}, 4.85: {"tilt": 10, "lean": -2}, 5.1: {"tilt": 0, "lean": 0},
+    SLAM: {"hips": (0, -0.20, 0)},
+    SMASH_END: {},
+}
+
+
+def smash(body):
+    at = follow(SMASH, STONE)
+    ankles = [body.rest[J[s + "Foot"]] + [x, 0, z] for s, x, z in (("Left", 0.10, 0.05), ("Right", -0.10, -0.06))]
+    for t in np.arange(0, SMASH_END + 1e-6, 1 / FPS):
+        k = at(t)
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], foot_turn=np.eye(3))
+
+
+def poke(body):
+    at = follow(POKE, MARCHER)
+    for t in np.arange(0, SMASH_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(ROUND_SHIELD, k["front"], -Y), grip(SPEAR, k["point"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]) @ turn(Z, k["tilt"][0]), look=k["look"][0],
+                        hand_turns=turns, foot_turn=np.eye(3))
+
+
+CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n"),
+                 "smash": (smash, "r"), "poke": (poke, "p")}
 
 
 def main():
@@ -366,6 +458,7 @@ def main():
     TIMING.write_text(json.dumps({"eat": {"duration": DURATION, "grab": GRAB, "lifted": LIFTED, "tipped": TIPPED,
                                           "bites": BITES, "gulped": GULPED},
                                   "duel": {"duration": DUEL_END, "clashes": CLASHES, "cuts": CUTS, "shove": SHOVE},
+                                  "smash": {"duration": SMASH_END, "pokes": POKES, "bonk": BONK, "slam": SLAM},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)
