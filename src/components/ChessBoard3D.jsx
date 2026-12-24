@@ -1,6 +1,5 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
 import {
   captureDuration,
   getCaptureActions,
@@ -15,7 +14,8 @@ import {
   quietMoveDuration,
 } from '../battle/moveAnimation.js'
 import { FantasyPiece } from './FantasyPiece.jsx'
-import { BattleTheater } from './BattleTheater.jsx'
+import { BattleTheater, KingFallTheater } from './BattleTheater.jsx'
+import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
 import { planBattle } from '../battle/planBattle.js'
 import fightTiming from '../battle/fightTiming.json'
 import { unitKey } from '../battle/units.js'
@@ -24,11 +24,8 @@ import {
   isLastMoveSquare,
   squareHighlightColor,
 } from '../game/lastMove.js'
-import {
-  detectCoarsePointer,
-  getOrbitTouches,
-  getSquareHitHeight,
-} from '../game/boardInput.js'
+import { getBoardCamera } from '../game/boardCamera.js'
+import { detectCoarsePointer, getSquareHitHeight } from '../game/boardInput.js'
 
 const pieceNames = {
   p: 'Pawn',
@@ -191,15 +188,18 @@ function Piece({ piece, selected = false, action = 'idle', yaw }) {
   )
 }
 
+/** The single fixed view, refitted whenever the window changes shape. */
 function Camera({ orientation }) {
-  const { camera, invalidate } = useThree()
+  const { camera, invalidate, size } = useThree()
 
-  useEffect(() => {
-    camera.position.set(0, 8.4, orientation === 'w' ? 8.8 : -8.8)
-    camera.lookAt(0, 0, 0)
+  useLayoutEffect(() => {
+    const view = getBoardCamera({ aspect: size.width / size.height, orientation })
+    camera.fov = view.fov
+    camera.position.set(...view.position)
+    camera.lookAt(...view.target)
     camera.updateProjectionMatrix()
     invalidate()
-  }, [camera, invalidate, orientation])
+  }, [camera, invalidate, orientation, size.width, size.height])
 
   return null
 }
@@ -377,12 +377,12 @@ function Scene({
   reducedMotion,
   coarsePointer,
   battleMode,
+  checkedSquare,
+  turnGlow,
+  fallenKing,
+  onKingFallComplete,
 }) {
   const legal = useMemo(() => new Set(legalMoves), [legalMoves])
-  const orbitTouches = useMemo(
-    () => getOrbitTouches(coarsePointer),
-    [coarsePointer],
-  )
   const hitHeight = getSquareHitHeight(coarsePointer)
 
   if (activeCapture && battleMode !== 'off' && !reducedMotion) {
@@ -394,6 +394,10 @@ function Scene({
         onComplete={onCaptureComplete}
       />
     )
+  }
+
+  if (fallenKing && !activeCapture && !activeMove) {
+    return <KingFallTheater color={fallenKing} onComplete={onKingFallComplete} />
   }
 
   return (
@@ -433,10 +437,6 @@ function Scene({
             onClick={(event) => {
               event.stopPropagation()
               if (!disabled) onSquareClick(square)
-            }}
-            onPointerDown={(event) => {
-              // Keep R3F from treating the tap as a drag start competing with OrbitControls.
-              if (event.pointerType === 'touch') event.stopPropagation()
             }}
           >
             <mesh position-y={-0.02}>
@@ -489,14 +489,10 @@ function Scene({
         />
       )}
 
-      <OrbitControls
-        enablePan={false}
-        minDistance={7}
-        maxDistance={13}
-        minPolarAngle={0.55}
-        maxPolarAngle={1.25}
-        touches={orbitTouches}
-      />
+      {checkedSquare && !activeCapture && !activeMove && (
+        <CheckGlow square={checkedSquare} reducedMotion={reducedMotion} />
+      )}
+      {turnGlow && !activeCapture && !activeMove && <TurnGlow color={turnGlow} />}
     </>
   )
 }
@@ -515,14 +511,21 @@ export function ChessBoard3D({
   onCaptureComplete,
   onMoveComplete,
   battleMode = 'full',
+  checkedSquare = null,
+  turnGlow = null,
+  fallenKing = null,
+  onKingFallComplete,
 }) {
   const reducedMotion = useReducedMotion()
   const coarsePointer = useCoarsePointer()
   const animating = Boolean(activeCapture || activeMove)
+  const cutaway =
+    (activeCapture && battleMode !== 'off' && !reducedMotion) ||
+    (fallenKing && !animating)
 
   return (
     <div
-      className={`chess-board-3d chess-board-3d--${feedback}${activeCapture ? ' chess-board-3d--battle' : ''}${coarsePointer ? ' chess-board-3d--coarse' : ''}`}
+      className={`chess-board-3d chess-board-3d--${feedback}${cutaway ? ' chess-board-3d--cutaway' : ''}${coarsePointer ? ' chess-board-3d--coarse' : ''}`}
     >
       <Canvas
         aria-label="Interactive 3D chess board"
@@ -545,14 +548,12 @@ export function ChessBoard3D({
           reducedMotion={reducedMotion}
           coarsePointer={coarsePointer}
           battleMode={battleMode}
+          checkedSquare={checkedSquare}
+          turnGlow={turnGlow}
+          fallenKing={fallenKing}
+          onKingFallComplete={onKingFallComplete}
         />
       </Canvas>
-
-      {coarsePointer ? (
-        <p className="board-touch-hint" aria-hidden="true">
-          Tap to move · two-finger drag to orbit
-        </p>
-      ) : null}
 
       <div className="board-accessible-controls" role="grid" aria-label="Chess board controls">
         {board.flat().map(({ piece, square }) => (

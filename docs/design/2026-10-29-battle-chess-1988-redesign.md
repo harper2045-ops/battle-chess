@@ -561,6 +561,29 @@ unit like any Kimodo move.
   reduced motion on it still redraws only when something changes. This keeps the graphics
   chip busy for as long as the game is visible; the frame rate is still unmeasured.
 
+### Play screen (built 2026-12-24)
+
+Decisions 6–8 are now in the game:
+
+- **Board edge to edge**, one corner menu button that fades to 12% after 2.5 s without
+  input and hides during cutaways. Styles: `src/play-screen.css`.
+- **Fixed camera** (`src/game/boardCamera.js`): 52° above the horizon, 32° field of view,
+  pulled back just far enough that the frame and the back row's heads fit any window.
+  Zoom, orbit and pan are gone. On a wide screen the board fills the height, so there is
+  dark tabletop left and right: a square board can't touch all four edges.
+- **Board signals** (`BoardGlows.jsx`, `boardSignals.js`): red glow under a king in check,
+  faint light along the back rank of the side to move in Human vs Human. A hidden
+  `aria-live` line speaks every move, capture, check and result.
+- **Checkmate:** `KingFallTheater` (4.2 s, skippable) shows the beaten king fall, then the
+  end card with Rematch / Menu. Draws, Battles = Off and reduced motion go straight to
+  the card.
+- **Menu:** new game, undo, redo, flip, opponent, side, difficulty, battles, sound, moves,
+  PGN and credits. Choosing the option already in use does nothing (it used to restart).
+- **Promotion:** four portraits (`public/portraits/`), cut from the unarmed lineup sheets.
+- **Clocks:** every game is untimed; the clock code and components stay, unused on screen.
+- Cutaways now cut straight to their first shot instead of flying in from the board view.
+- Not measured: frame rate at full-screen size.
+
 ## Audio pipeline (from the user's local setup)
 
 - **Music: YuE2-3B in ComfyUI** (`~/ComfyUI`, checkpoint

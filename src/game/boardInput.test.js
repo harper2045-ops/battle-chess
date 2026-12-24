@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ORBIT_TOUCH,
   SQUARE_HIT_HEIGHT,
   SQUARE_HIT_HEIGHT_COARSE,
   detectCoarsePointer,
-  getOrbitTouches,
   getSquareHitHeight,
   prefersCoarsePointer,
 } from './boardInput.js'
@@ -49,22 +47,6 @@ describe('detectCoarsePointer', () => {
   it('returns false when matchMedia is unavailable', () => {
     expect(detectCoarsePointer({})).toBe(false)
     expect(detectCoarsePointer(null)).toBe(false)
-  })
-})
-
-describe('getOrbitTouches', () => {
-  it('reserves one finger for taps on coarse pointers', () => {
-    expect(getOrbitTouches(true)).toEqual({
-      ONE: null,
-      TWO: ORBIT_TOUCH.DOLLY_ROTATE,
-    })
-  })
-
-  it('keeps classic mouse / trackpad orbit on fine pointers', () => {
-    expect(getOrbitTouches(false)).toEqual({
-      ONE: ORBIT_TOUCH.ROTATE,
-      TWO: ORBIT_TOUCH.DOLLY_PAN,
-    })
   })
 })
 

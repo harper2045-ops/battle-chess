@@ -8,14 +8,20 @@ import { MODEL_TURN } from '../battle/units.js'
 import { attachProps } from '../battle/propAttach.js'
 import { normalizeIvoryActor } from './ivoryNormalize.js'
 import { useUnit } from '../battle/useUnit.js'
+import { hasOpenModal } from '../game/keyboardShortcuts.js'
 
 const SHOTS = {
   'wide-two-shot': { position: [0, 3.1, 6.8], target: [0, 0.65, 0] },
   'close-attacker': { position: [-2.5, 1.6, 3.2], target: [-0.55, 0.65, 0] },
   'close-defender': { position: [2.5, 1.45, 3.1], target: [0.55, 0.6, 0] },
   'low-hero': { position: [-2.8, 0.65, 3.4], target: [-0.45, 0.75, 0] },
+  'king-stands': { position: [0.6, 0.85, 2.6], target: [0, 0.72, 0] },
+  'king-falls': { position: [1.5, 1.35, 2.7], target: [0, 0.35, -0.25] },
   'fade-out': { position: [0, 2.6, 6.2], target: [0, 0.65, 0] },
 }
+
+/** Vertical field of view for every arena shot. */
+const ARENA_FOV = 42
 
 /** How far the attacker walks in before reaching striking distance (walk + attack only). */
 const APPROACH_LENGTH = 1.6
@@ -51,9 +57,18 @@ function latestBeat(beats, elapsed, predicate, fallback) {
 
 function TheaterCamera({ shot }) {
   const { camera } = useThree()
-  const target = useRef(new Vector3(0, 0.65, 0))
   const desiredPosition = SHOTS[shot]?.position ?? SHOTS['wide-two-shot'].position
   const desiredTarget = SHOTS[shot]?.target ?? SHOTS['wide-two-shot'].target
+  const target = useRef(new Vector3(...desiredTarget))
+
+  // Cut straight to the first shot; only later shots glide.
+  useLayoutEffect(() => {
+    camera.fov = ARENA_FOV
+    camera.position.set(...desiredPosition)
+    camera.lookAt(target.current)
+    camera.updateProjectionMatrix()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- opening shot only
+  }, [camera])
 
   useFrame((_, delta) => {
     const ease = 1 - Math.exp(-delta * 3.8)
@@ -116,11 +131,12 @@ function TheaterActor({ piece, action, position, facing, timeScale = 1, anchor =
   )
 }
 
-export function BattleTheater({ script, onComplete }) {
+/** Runs a cutaway's clock: completes exactly once, at the end or when skipped. */
+function usePlayback(duration, onComplete) {
   const [elapsed, setElapsed] = useState(0)
   const controller = useMemo(
-    () => createTheaterController({ duration: script.duration, onComplete }),
-    [script.duration, onComplete],
+    () => createTheaterController({ duration, onComplete }),
+    [duration, onComplete],
   )
 
   useEffect(() => {
@@ -131,6 +147,7 @@ export function BattleTheater({ script, onComplete }) {
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.code !== 'Space' && event.code !== 'Escape') return
+      if (hasOpenModal(document)) return
       event.preventDefault()
       event.stopPropagation()
       controller.skip()
@@ -146,6 +163,84 @@ export function BattleTheater({ script, onComplete }) {
       setElapsed(controller.getState().elapsed)
     }
   })
+
+  return { elapsed, skip: controller.skip }
+}
+
+function fadeAmount(elapsed, fadeAt, duration) {
+  return Math.max(
+    Math.max(0, 1 - elapsed / 0.35),
+    Math.max(0, (elapsed - fadeAt) / Math.max(0.001, duration - fadeAt)),
+  )
+}
+
+function ArenaSet() {
+  return (
+    <>
+      <color attach="background" args={['#08090d']} />
+      <fog attach="fog" args={['#08090d', 6, 15]} />
+      <ambientLight intensity={0.3} />
+      <directionalLight position={[-3, 5, 4]} intensity={2.1} color="#fff0d5" />
+      <directionalLight position={[4, 2, -3]} intensity={1.4} color="#7d9dff" />
+      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[60, 60]} />
+        <meshStandardMaterial color="#171a20" roughness={0.92} metalness={0.08} />
+      </mesh>
+    </>
+  )
+}
+
+function TheaterOverlay({ fade, label, onSkip }) {
+  return (
+    <Html fullscreen zIndexRange={[30, 0]} calculatePosition={pinToCanvasCentre}>
+      <div
+        className="theater-overlay"
+        role="button"
+        tabIndex={0}
+        aria-label={label}
+        onClick={onSkip}
+      >
+        <div className="theater-letterbox theater-letterbox--top" />
+        <div className="theater-letterbox theater-letterbox--bottom" />
+        <span className="theater-skip">Click / Space / Esc to skip</span>
+        <div className="theater-fade" style={{ opacity: fade }} />
+      </div>
+    </Html>
+  )
+}
+
+/** Three-quarter turn towards the camera (attackers face +x at −π/2, so π faces it). */
+const KING_FACING = Math.PI - 0.25
+
+const KING_FALL = { duration: 4.2, fallAt: 0.9, fadeAt: 3.7 }
+
+/** Checkmate: the beaten king stands alone in the arena, then falls. */
+export function KingFallTheater({ color, onComplete }) {
+  const { elapsed, skip } = usePlayback(KING_FALL.duration, onComplete)
+  const king = useMemo(() => ({ type: 'k', color }), [color])
+  const falling = elapsed >= KING_FALL.fallAt
+
+  return (
+    <>
+      <ArenaSet />
+      <TheaterCamera shot={falling ? 'king-falls' : 'king-stands'} />
+      <TheaterActor
+        piece={king}
+        action={falling ? 'death' : 'idle'}
+        position={[0, 0.04, 0]}
+        facing={KING_FACING}
+      />
+      <TheaterOverlay
+        fade={fadeAmount(elapsed, KING_FALL.fadeAt, KING_FALL.duration)}
+        label="Skip the king's fall"
+        onSkip={skip}
+      />
+    </>
+  )
+}
+
+export function BattleTheater({ script, onComplete }) {
+  const { elapsed, skip } = usePlayback(script.duration, onComplete)
 
   const attackerAction = latestBeat(
     script.beats,
@@ -179,22 +274,11 @@ export function BattleTheater({ script, onComplete }) {
     [script.fight, strikeX],
   )
   const fadeAt = script.beats.find((beat) => beat.shot === 'fade-out')?.t ?? script.duration
-  const fade = Math.max(
-    Math.max(0, 1 - elapsed / 0.35),
-    Math.max(0, (elapsed - fadeAt) / Math.max(0.001, script.duration - fadeAt)),
-  )
 
   return (
     <>
-      <fog attach="fog" args={['#08090d', 6, 15]} />
+      <ArenaSet />
       <TheaterCamera shot={shot} />
-      <ambientLight intensity={0.3} />
-      <directionalLight position={[-3, 5, 4]} intensity={2.1} color="#fff0d5" />
-      <directionalLight position={[4, 2, -3]} intensity={1.4} color="#7d9dff" />
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[14, 10]} />
-        <meshStandardMaterial color="#171a20" roughness={0.92} metalness={0.08} />
-      </mesh>
       <TheaterActor
         piece={script.actors.attacker}
         action={attackerAction}
@@ -209,20 +293,11 @@ export function BattleTheater({ script, onComplete }) {
         position={[defenderX, 0.04, 0]}
         facing={Math.PI / 2}
       />
-      <Html fullscreen zIndexRange={[30, 0]} calculatePosition={pinToCanvasCentre}>
-        <div
-          className="theater-overlay"
-          role="button"
-          tabIndex={0}
-          aria-label="Skip battle"
-          onClick={controller.skip}
-        >
-          <div className="theater-letterbox theater-letterbox--top" />
-          <div className="theater-letterbox theater-letterbox--bottom" />
-          <span className="theater-skip">Click / Space / Esc to skip</span>
-          <div className="theater-fade" style={{ opacity: fade }} />
-        </div>
-      </Html>
+      <TheaterOverlay
+        fade={fadeAmount(elapsed, fadeAt, script.duration)}
+        label="Skip battle"
+        onSkip={skip}
+      />
     </>
   )
 }
