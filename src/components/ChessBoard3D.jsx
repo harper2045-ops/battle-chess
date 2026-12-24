@@ -528,7 +528,7 @@ export function ChessBoard3D({
         aria-label="Interactive 3D chess board"
         camera={{ fov: 42, near: 0.1, far: 100 }}
         dpr={1}
-        frameloop={animating ? 'always' : 'demand'}
+        frameloop={animating || !reducedMotion ? 'always' : 'demand'}
       >
         <Scene
           board={board}

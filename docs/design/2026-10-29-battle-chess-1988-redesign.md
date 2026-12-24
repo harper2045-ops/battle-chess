@@ -548,6 +548,19 @@ unit like any Kimodo move.
 - Not done: Short battles play the defender's clips at normal speed, so some deaths are
   still falling at the fade; the queen's spell has no visual effect yet.
 
+### Turn hand-over and idle armies (2026-12-24)
+
+- **The bot waits for the animation.** It used to reply about 0.1–1 s into the player's
+  capture and its move replaced the fight. It still thinks during the fight, but
+  `src/game/presentationGate.js` holds its move until the fight (or walk) is over, plus
+  0.3 s so the board is seen in between. Reset, undo and mode changes release the gate,
+  and the existing stale-reply guard then drops the old move.
+- **Clocks stop while pieces move or fight** (decided here; flag if wrong). Otherwise the
+  bot, which now waits, would lose several seconds on every capture.
+- **The board redraws all the time**, so the idle animations play between moves. With
+  reduced motion on it still redraws only when something changes. This keeps the graphics
+  chip busy for as long as the game is visible; the frame rate is still unmeasured.
+
 ## Audio pipeline (from the user's local setup)
 
 - **Music: YuE2-3B in ComfyUI** (`~/ComfyUI`, checkpoint

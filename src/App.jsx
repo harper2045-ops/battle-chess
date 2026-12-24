@@ -42,6 +42,7 @@ import { formatMatchStatus, getMatchAlert } from './game/matchAlert.js'
 import { PromotionPicker } from './components/PromotionPicker.jsx'
 import { getPromotionOptions } from './game/promotion.js'
 import { clearedPresentationState } from './game/presentation.js'
+import { createPresentationGate } from './game/presentationGate.js'
 import {
   resolveKeyboardShortcut,
   shortcutHintLabel,
@@ -64,6 +65,9 @@ const depthMap = {
   hard: 15,
 }
 
+/** How long the board shows a finished fight or move before the bot replies. */
+const BOT_REPLY_PAUSE_MS = 300
+
 export default function App() {
   const settingsStorage = useMemo(() => defaultSettingsStorage(), [])
   const initialSettings = useMemo(
@@ -80,6 +84,7 @@ export default function App() {
   )
   const botRequestGuard = useMemo(() => createBotRequestGuard(), [])
   const clockController = useMemo(() => createClockController(), [])
+  const presentationGate = useMemo(() => createPresentationGate(), [])
   const botTimer = useRef(null)
   const modeRef = useRef(initialSettings.mode)
   const playerColorRef = useRef(initialSettings.playerColor)
@@ -119,7 +124,8 @@ export default function App() {
     setCopyStatus(cleared.copyStatus)
     setThinking(cleared.thinking)
     setPendingPromotion(null)
-  }, [])
+    presentationGate.clear()
+  }, [presentationGate])
 
   const persistSettings = useCallback(
     (patch = {}) => {
@@ -223,9 +229,14 @@ export default function App() {
       chess.turn(),
       chess.isGameOver(),
     )
-    setClockState(nextClockState)
 
     const id = ++battleId.current
+    presentationGate.begin(id)
+    // Nobody's time runs while the pieces are moving or fighting.
+    setClockState(
+      nextClockState.timedOutColor ? nextClockState : clockController.pause(),
+    )
+
     const capture = createCaptureEvent(move, id)
     if (capture) {
       setBattleEvent(capture)
@@ -279,6 +290,12 @@ export default function App() {
         chess.fen(),
         depthMap[difficulty],
       )
+
+      // The bot thinks during the player's move or fight, but never cuts it short.
+      if (presentationGate.isBusy()) {
+        await presentationGate.whenIdle()
+        await new Promise((resolve) => setTimeout(resolve, BOT_REPLY_PAUSE_MS))
+      }
 
       const currentClock = refreshClock()
       if (
@@ -554,17 +571,25 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  const finishPresentation = useCallback((eventId) => {
+    if (presentationGate.finish(eventId)) {
+      setClockState(clockController.resume())
+    }
+  }, [clockController, presentationGate, setClockState])
+
   const completeCapture = useCallback((eventId) => {
+    finishPresentation(eventId)
     setActiveCapture((current) =>
       current?.id === eventId ? null : current,
     )
-  }, [])
+  }, [finishPresentation])
 
   const completeMove = useCallback((eventId) => {
+    finishPresentation(eventId)
     setActiveMove((current) =>
       current?.id === eventId ? null : current,
     )
-  }, [])
+  }, [finishPresentation])
 
   const matchAlert = getMatchAlert({
     feedback,
