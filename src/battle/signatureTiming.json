@@ -34,6 +34,13 @@
     "bonk": 3.1,
     "slam": 5.3
   },
+  "shoot": {
+    "duration": 7.9,
+    "draw": 3.95,
+    "shot": 4.7,
+    "blow": 6.75,
+    "stow": 7.3
+  },
   "hands": {
     "w_r": {
       "left": "bone_9",
@@ -42,6 +49,14 @@
     "b_r": {
       "left": "bone_11",
       "right": "bone_19"
+    },
+    "w_k": {
+      "left": "bone_9",
+      "right": "bone_19"
+    },
+    "b_k": {
+      "left": "bone_10",
+      "right": "bone_20"
     }
   }
 }

@@ -5,7 +5,7 @@ import timing from './signatureTiming.json'
 /**
  * One-off fights for one attacker and one victim, as in the 1988 game. So far: the rook
  * golem picks up the queen and eats her, or smashes a pawn's head, and one knight takes another
- * apart, limb by limb.
+ * apart, limb by limb, and the king shoots the bishop.
  * Same idea as planBattle: a timetable, and a pose for any moment of it. Pure maths, no WebGL.
  */
 
@@ -13,6 +13,7 @@ export function signatureFor(event) {
   if (event.attacker.type === 'r' && event.defender.type === 'q') return 'eat'
   if (event.attacker.type === 'n' && event.defender.type === 'n') return 'duel'
   if (event.attacker.type === 'r' && event.defender.type === 'p') return 'smash'
+  if (event.attacker.type === 'k' && event.defender.type === 'b') return 'shoot'
   return null
 }
 
@@ -242,6 +243,67 @@ export function smashPose(plan, elapsed) {
       sunken: during(plan.bonkAt, BONK_TIME),
       flat: during(plan.slamAt, SLAM_TIME),
       gone: during(plan.settleAt - 0.3 / plan.speed, 0.6),
+    },
+  }
+}
+
+/** Seconds the king takes to turn to the bishop before the show starts. */
+const TURN_TIME = 0.3
+
+/** The king fires from his own square; he only walks once the bishop is down. */
+export function planShooting(event, { mode = 'full' } = {}) {
+  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
+  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const speed = walkSpeed * PACE
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  const showAt = TURN_TIME / speed
+  const at = (seconds) => showAt + seconds / speed
+  const { duration, draw, shot, blow, stow } = timing.shoot
+  const sinkAt = at(duration)
+  const settleAt = sinkAt + (SINK_TIME * 0.5) / speed
+  return {
+    speed,
+    walkSpeed,
+    from,
+    target,
+    to: squareToWorld(event.to),
+    showAt,
+    drawAt: at(draw),
+    shotAt: at(shot),
+    blowAt: at(blow),
+    stowAt: at(stow),
+    sinkAt,
+    settleAt,
+    // Eased at both ends, so allow more than the plain walking time.
+    duration: settleAt + (1.4 * distance) / (MARCH_SPEED * walkSpeed),
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
+    },
+  }
+}
+
+/** King: action, position, yaw, `armed` (pistol in hand). Bishop: action, yaw, `sunk` (0 to 1). */
+export function shootingPose(plan, elapsed) {
+  const forward = yawTowards(plan.from, plan.target)
+  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+  const turning = elapsed / plan.showAt
+  const showing = elapsed >= plan.showAt
+  return {
+    attacker: {
+      action: settle > 0.9 || !showing ? 'idle' : settle > 0 ? 'walk' : 'shoot',
+      position: mix(plan.from, plan.to, smooth(settle)),
+      yaw: settle > 0
+        ? mixYaw(forward, plan.homeYaw.attacker, (settle - 0.7) / 0.3)
+        : mixYaw(plan.homeYaw.attacker, forward, turning),
+      armed: elapsed >= plan.drawAt && elapsed < plan.stowAt,
+    },
+    defender: {
+      action: showing ? 'flourish' : 'idle',
+      yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, turning),
+      sunk: smooth((elapsed - plan.sinkAt) / (SINK_TIME / plan.speed)),
     },
   }
 }

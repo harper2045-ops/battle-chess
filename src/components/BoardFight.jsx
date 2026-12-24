@@ -6,6 +6,7 @@ import { signatureFor } from '../battle/signatures.js'
 import { unitKey } from '../battle/units.js'
 import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, measurePath, useFighter } from '../battle/useFighter.js'
+import { BishopShot } from './BishopShot.jsx'
 import { FightGuard } from './FightGuard.jsx'
 import { Fighter } from './Fighter.jsx'
 import { KnightDuel } from './KnightDuel.jsx'
@@ -87,7 +88,7 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
   )
 }
 
-const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash }
+const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash, shoot: BishopShot }
 
 /**
  * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight that breaks

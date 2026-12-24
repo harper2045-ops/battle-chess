@@ -8,12 +8,11 @@ import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, findRoot, useFighter } from '../battle/useFighter.js'
 import { Fighter } from './Fighter.jsx'
 import { highestBone, palm } from './bodyParts.js'
-import { throwLimb } from './flyingLimb.js'
+import { throwWeapons } from './flyingLimb.js'
 import { BOARD_SURFACE_Y, WALK_RATE } from './fightStage.js'
 
 /** From the golem's wrist to the middle of its fist, in squares at full growth. */
 const FIST = 0.11
-const UP = new Vector3(0, 1, 0)
 /** How far the first blow drives his helmet down, in squares. */
 const HEAD_DROP = 0.15
 /** What the second blow leaves of his height, and how far it spreads him. */
@@ -65,19 +64,8 @@ export function PawnSmash({ event, mode, onBlow, onComplete }) {
 
   const dropWeapons = (yaw) => {
     pawnGroup.current.updateMatrixWorld(true)
-    const turned = ([left, ahead]) => new Vector3(-left, 0, -ahead).applyAxisAngle(UP, yaw)
-    thrown.current = pawn.held.map((prop, index) => {
-      const { at, heading } = LANDING[index % LANDING.length]
-      const flight = throwLimb({
-        limb: prop.clone(true),
-        world: prop.matrixWorld,
-        spot: turned(at).add(new Vector3(plan.target[0], 0, plan.target[2])),
-        heading: turned(heading).normalize(),
-        floor: BOARD_SURFACE_Y,
-      })
-      prop.visible = false
-      stage.current.add(flight.group)
-      return flight
+    thrown.current = throwWeapons({
+      held: pawn.held, landing: LANDING, yaw, target: plan.target, floor: BOARD_SURFACE_Y, stage: stage.current,
     })
   }
 

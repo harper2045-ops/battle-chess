@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { DUEL_DISTANCE, GOLEM_GROWTH, duelPose, mealPose, planDuel, planMeal, planSmash, signatureFor, smashPose } from './signatures.js'
+import { DUEL_DISTANCE, GOLEM_GROWTH, duelPose, mealPose, planDuel, planMeal, planShooting, planSmash, shootingPose, signatureFor, smashPose } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -19,7 +19,7 @@ describe('signature fights', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel' }[a + d] ?? null)
+        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot' }[a + d] ?? null)
       }
     }
   })
@@ -128,5 +128,28 @@ describe('the golem smashes the pawn', () => {
     expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
     expect(end.attacker.scale).toBeCloseTo(1)
     expect(end.defender.gone).toBe(1)
+  })
+})
+
+describe('the king shoots the bishop', () => {
+  it.each([['e1', 'd2', 'w'], ['e8', 'e7', 'b']])('from his own square: %s takes %s', (from, to, color) => {
+    const event = {
+      ...meal(from, to, color),
+      attacker: { type: 'k', color },
+      defender: { type: 'b', color: color === 'w' ? 'b' : 'w' },
+    }
+    const plan = planShooting(event)
+    const moments = [plan.showAt, plan.drawAt, plan.shotAt, plan.blowAt, plan.stowAt, plan.sinkAt, plan.settleAt, plan.duration]
+    expect([...moments].sort((a, b) => a - b)).toEqual(moments)
+    expect(shootingPose(plan, 0)).toMatchObject({
+      attacker: { action: 'idle', armed: false }, defender: { action: 'idle', sunk: 0 },
+    })
+    const shot = shootingPose(plan, plan.shotAt)
+    expect(flat(shot.attacker.position, squareToWorld(from))).toBeCloseTo(0)
+    expect(shot).toMatchObject({ attacker: { action: 'shoot', armed: true }, defender: { action: 'flourish' } })
+    const end = shootingPose(plan, plan.duration)
+    expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
+    expect(end).toMatchObject({ attacker: { armed: false }, defender: { sunk: 1 } })
+    expect(planShooting(event, { mode: 'short' }).duration).toBeLessThan(plan.duration / 1.5)
   })
 })

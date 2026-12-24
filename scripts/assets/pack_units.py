@@ -23,8 +23,9 @@ TEXTURE = 1024
 UNITS = [f"{a}_{r}" for a in "wb" for r in "pnbrqk"]
 MOVES = ["attack", "hit", "death", "walk", "fight"]  # fight: make_fight_clips.py
 # One-off fights (make_signature_moves.py): the rook golem eats the queen and
-# smashes the pawn, and the knight who loses his limbs.
-EXTRA = {"r": ["eat", "smash"], "p": ["poke"], "q": ["struggle"], "n": ["duel", "limbless"]}
+# smashes the pawn, the knight who loses his limbs, and the king who shoots the bishop.
+EXTRA = {"r": ["eat", "smash"], "p": ["poke"], "q": ["struggle"], "n": ["duel", "limbless"],
+         "k": ["shoot"], "b": ["flourish"]}
 
 
 def import_glb(path):

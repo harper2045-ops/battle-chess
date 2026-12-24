@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight |
+| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -683,7 +683,19 @@ and claps the dust off its hands.
 - `PawnSmash.jsx` pushes the head bone down and then squashes the whole pawn. Spear and
   shield are thrown clear with `flyingLimb.js`.
 
-Next, by what the sources confirm: king vs bishop (Indiana Jones and the swordsman).
+**4. The king shoots the bishop** (king takes bishop, both colours, about 10 s plus a short
+walk; Short is 1.8×). The bishop twirls his mace, spins on his heel and beckons. The king
+leans on his sword, sighs, draws a brass pistol and fires from his own square. The bishop
+looks down at himself and topples; the king blows the smoke off the muzzle.
+
+- 1988 fact: the bishop swings his staff in a flourish, the king draws a gun and shoots
+  him ([MobyGames](https://www.mobygames.com/game/1950)), after Indiana Jones and the
+  swordsman. The spin, the beckoning and the blown-off smoke are ours. No blood.
+- Motions: `shoot` and `flourish` in `make_signature_moves.py`, on one shared clock.
+- `pistol.js` builds the pistol, flash and smoke from simple shapes, so there is no new
+  model. The gunshot is synthetic, like the other sounds (`SOUND_KINDS.shot`).
+
+These four are all the one-off fights the sources describe. Any more would be our own jokes.
 
 ## Audio pipeline (from the user's local setup)
 

@@ -1,4 +1,4 @@
-"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, and the golem smashing a pawn.
+"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, and the king who shoots the bishop.
 
 The clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
 AssetFurnace's own retarget, like every other move:
@@ -8,12 +8,14 @@ AssetFurnace's own retarget, like every other move:
   limbless  the losing knight fights on with whatever he has left
   smash     the golem ignores two pokes, hammers the pawn's head in, then flattens him
   poke      the pawn pokes, looks up, and reels about with his helmet in his chest
-duel and limbless share one clock, and so do smash and poke. The limbs themselves come off in the game (limbs.js).
+  shoot     the king leans on his sword, sighs, draws a pistol and blows off the smoke
+  flourish  the bishop twirls his mace, spins, beckons, and is shot
+duel and limbless share one clock; so do smash and poke, and shoot and flourish. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
     ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
 Writes <unit>_eat.glb / <unit>_struggle.glb next to the other moves and the moments of the
-meal to src/battle/signatureTiming.json. Then run pack_units.py for the rooks, queens, knights and pawns.
+meal to src/battle/signatureTiming.json. Then run pack_units.py for the rooks, queens, knights, pawns, kings and bishops.
 """
 import json
 import os
@@ -429,8 +431,109 @@ def poke(body):
                         hand_turns=turns, foot_turn=np.eye(3))
 
 
+# --- The king shoots the bishop -------------------------------------------------------
+
+DRAW, SHOT, BLOW, STOW, SHOW_END = 3.95, 4.7, 6.75, 7.3, 7.9
+SPIN = 2.3, 3.0
+
+# The empty hand: fingers and thumb. A pistol in it points the way the fingers do.
+FIST = X, Z
+KING = {
+    "hips": (0, -0.02, 0), "yaw": -6, "lean": 0, "nod": 4, "look": 6,
+    "left": (0.33, 0.88, 0.06), "aim": (0.05, -1.0, 0.12),
+    "right": (-0.34, 1.02, 0.24), "blade": (0.0, -1.0, 0.15),
+}
+SHOOT = {
+    0.0: {},
+    1.2: {},
+    # Looks away, looks back: is he done yet?
+    1.6: {"look": 48, "nod": 10}, 2.1: {}, 2.45: {"look": 0, "nod": 6},
+    3.0: {"nod": -12, "lean": -4},  # sighs
+    3.4: {"nod": 8, "lean": 2},
+    3.75: {"left": (0.17, 0.98, 0.10), "aim": (-0.3, -0.8, 0.4), "nod": 16},
+    DRAW: {},
+    4.35: {"left": (0.10, 1.40, 0.50), "aim": (0, 0, 1), "nod": 0, "lean": 0, "yaw": -16, "look": 14},
+    SHOT: {},
+    SHOT + 0.09: {"left": (0.12, 1.52, 0.40), "aim": (0, 0.55, 0.85), "lean": -7},
+    5.1: {"left": (0.12, 1.42, 0.44), "aim": (0, 0.1, 1), "lean": 0},
+    6.0: {"left": (0.13, 1.38, 0.40), "aim": (0, 0.2, 1)},
+    6.45: {"left": (0.05, 1.27, 0.36), "aim": (-0.05, 0.95, -0.25), "nod": 8, "look": 8, "yaw": -6},
+    BLOW: {"nod": 16, "lean": 5},
+    6.95: {"nod": 6, "lean": 0},
+    STOW: {"left": (0.17, 0.98, 0.10), "aim": (-0.3, -0.8, 0.4)},
+    7.6: {"left": KING["left"], "aim": KING["aim"]},
+    SHOW_END: dict(KING),
+}
+
+MACE = np.array([0.90, 0.38, 0.19]), np.array([-0.38, 0.52, 0.757])  # head, flat side
+BISHOP = {
+    "hips": (0, -0.08, 0), "yaw": -14, "lean": 2, "tilt": 0, "nod": 0, "look": 10, "topple": 0,
+    "left": (0.42, 1.18, 0.20), "right": (-0.34, 1.16, 0.32), "head": (0.05, 0.9, 0.4),
+    "lfoot": (0.14, 0, 0.14), "rfoot": (-0.16, 0, -0.16),
+}
+FLOURISH = {
+    0.0: {},
+    0.4: {},
+    SPIN[0]: {"left": (0.55, 1.35, 0.05)},
+    # A full turn on his heel, mace held wide.
+    SPIN[0] + 0.12: {"right": (-0.58, 1.32, 0.12), "head": (-0.9, 0.35, 0.2)},
+    SPIN[1]: {},
+    3.25: {"right": (-0.30, 1.72, 0.02), "head": (-0.2, 0.7, -0.7), "left": (0.22, 1.28, 0.48), "lean": 8, "hips": (0, -0.16, 0)},
+    # Come on, then!
+    3.5: {"left": (0.20, 1.40, 0.36)}, 3.7: {"left": (0.22, 1.28, 0.48)},
+    3.9: {"left": (0.20, 1.40, 0.36)}, 4.1: {"left": (0.22, 1.28, 0.48)},
+    SHOT + 0.02: {},
+    SHOT + 0.14: {"hips": (0, -0.14, -0.10), "lean": -16, "nod": 20, "yaw": 0, "look": 0,
+                  "left": (0.40, 1.20, 0.30), "right": (-0.42, 1.25, 0.25)},
+    # Looks down at the hole, up at the king, and over he goes.
+    5.15: {"lean": 6, "nod": 34, "left": (0.05, 1.18, 0.20), "right": (-0.38, 0.95, 0.12)},
+    5.55: {}, 5.8: {"nod": -6, "lean": 0},
+    6.0: {"topple": 6},
+    6.4: {"topple": 84, "hips": (0, -0.84, -0.42), "left": (0.60, 0.40, -0.70), "right": (-0.60, 0.40, -0.70)},
+    6.5: {"topple": 79},
+    6.6: {"topple": 84},
+    SHOW_END: {},
+}
+
+
+def shoot(body):
+    at = follow(SHOOT, KING)
+    ankles = [body.rest[J[s + "Foot"]] + [x, 0, z] for s, x, z in (("Left", 0.06, 0.07), ("Right", -0.06, -0.05))]
+    for t in np.arange(0, SHOW_END + 1e-6, 1 / FPS):
+        k = at(t)
+        thumb = [0, k["aim"][2], -k["aim"][1]]
+        turns = [grip(FIST, k["aim"], np.array(thumb)), grip(SWORD, k["blade"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
+
+
+def flourish(body):
+    at = follow(FLOURISH, BISHOP)
+    for t in np.arange(0, SHOW_END + 1e-6, 1 / FPS):
+        k = at(t)
+        # Figures of eight with the mace, faded in and out around the keys.
+        share = np.clip(min((t - 0.4) / 0.3, (SPIN[0] + 0.05 - t) / 0.25), 0, 1)
+        a = 2 * np.pi * 1.7 * (t - 0.4)
+        k["right"] = k["right"] + share * np.array([0.14 * np.sin(a / 2), 0.16 * np.sin(a), 0.06])
+        k["head"] = k["head"] * (1 - share) + share * np.array([0.55 * np.sin(a / 2), np.cos(a), np.sin(a)])
+        spin = 360 * np.clip((t - SPIN[0]) / (SPIN[1] - SPIN[0]), 0, 1)
+        round_ = turn(Y, spin)
+        base = round_ @ turn(Y, k["yaw"][0]) @ turn(X, -k["topple"][0]) @ turn(Z, k["tilt"][0])
+        hips = body.rest[0] + k["hips"]
+        stand = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        lie = [hips + base @ np.array([x, -0.84, 0.02]) for x in (0.13, -0.13)]
+        fallen = np.clip((k["topple"][0] - 6) / 40, 0, 1)
+        ankles = [round_ @ (f * (1 - fallen)) + g * fallen for f, g in zip(stand, lie)]
+        hands = [round_ @ k["left"], round_ @ k["right"]]
+        turns = [None, round_ @ grip(MACE, k["head"], X)]
+        turns[0] = round_ @ grip(FIST, k["left"] - np.array([0.17, 1.35, 0]), Y)
+        yield body.pose(hips, k["lean"][0], k["nod"][0], hands, [-X, X], ankles, hip_turn=base, look=k["look"][0],
+                        hand_turns=turns, foot_turn=base if fallen > 0.5 else round_)
+
+
 CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n"),
-                 "smash": (smash, "r"), "poke": (poke, "p")}
+                 "smash": (smash, "r"), "poke": (poke, "p"),
+                 "shoot": (shoot, "k"), "flourish": (flourish, "b")}
 
 
 def main():
@@ -459,8 +562,9 @@ def main():
                                           "bites": BITES, "gulped": GULPED},
                                   "duel": {"duration": DUEL_END, "clashes": CLASHES, "cuts": CUTS, "shove": SHOVE},
                                   "smash": {"duration": SMASH_END, "pokes": POKES, "bonk": BONK, "slam": SLAM},
+                                  "shoot": {"duration": SHOW_END, "draw": DRAW, "shot": SHOT, "blow": BLOW, "stow": STOW},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
-                                            for u in ("w_r", "b_r")}}, indent=2) + "\n")
+                                            for u in ("w_r", "b_r", "w_k", "b_k")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)
 
 

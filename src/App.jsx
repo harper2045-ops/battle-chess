@@ -118,7 +118,7 @@ export default function App() {
     laterCue.current = null
   }, [soundController])
   const playBlow = useCallback(
-    () => soundController.play(SOUND_KINDS.capture),
+    (kind = SOUND_KINDS.capture) => soundController.play(kind),
     [soundController],
   )
 

@@ -99,3 +99,27 @@ export function throwLimb({ limb, world, spot, heading, floor }) {
     },
   }
 }
+
+/**
+ * Throws everything a fighter holds out of its hands.
+ *
+ * @param landing per weapon: { at, heading }, in squares to the owner's left and ahead
+ * @param yaw which way the owner faces
+ */
+export function throwWeapons({ held, landing, yaw, target, floor, stage }) {
+  // At yaw 0 a unit looks along −Z, so its left is −X.
+  const turned = ([left, ahead]) => new Vector3(-left, 0, -ahead).applyAxisAngle(UP, yaw)
+  return held.map((prop, index) => {
+    const { at, heading } = landing[index % landing.length]
+    const flight = throwLimb({
+      limb: prop.clone(true),
+      world: prop.matrixWorld,
+      spot: turned(at).add(new Vector3(target[0], 0, target[2])),
+      heading: turned(heading).normalize(),
+      floor,
+    })
+    prop.visible = false
+    stage.add(flight.group)
+    return flight
+  })
+}
