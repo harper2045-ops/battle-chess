@@ -652,6 +652,11 @@ bites and pats its belly. Her staff falls and stays on the square until the gole
 - `pack_units.py` now cuts the few faces that joined the golems' wrists to their hips.
   They pulled a sheet between arm and hip whenever the arms went up, in the slam too.
 
+**A broken fight can't crash the game (2026-12-24).** The user's game went blank when a rook
+took a queen. Reproduced with a page left open while the models changed: new code, old golem
+without its `eat` clip, one uncaught error. `FightGuard.jsx` now falls back from a signature
+fight to the ordinary fight, and from that to simply finishing the move.
+
 Next, by what the sources confirm: knight vs knight (the Black Knight who loses his limbs),
 rook vs pawn (smashes his head), king vs bishop (Indiana Jones and the swordsman).
 
