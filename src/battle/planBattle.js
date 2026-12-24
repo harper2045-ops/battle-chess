@@ -1,34 +1,15 @@
-const SIGNATURES = [
-  {
-    id: 'queen-spell',
-    matches: (event) => (event.promotion ?? event.attacker.type) === 'q',
-    sound: 'spell-cast',
-    shot: 'close-attacker',
-  },
-  {
-    id: 'rook-golem-smash',
-    matches: (event) => event.attacker.type === 'r',
-    sound: 'stone-smash',
-    shot: 'low-hero',
-  },
-  {
-    id: 'knight-charge',
-    matches: (event) => event.attacker.type === 'n',
-    sound: 'cavalry-charge',
-    shot: 'wide-two-shot',
-  },
-  {
-    id: 'pawn-spear-duel',
-    matches: (event) => event.attacker.type === 'p' && event.defender.type === 'p',
-    sound: 'spear-thrust',
-    shot: 'close-attacker',
-  },
-]
+import { squareToWorld } from './captureAnimation.js'
 
 /**
- * Gap between the two fighters' centres when the attacker strikes, in arena units
- * (1 = one board square). Close enough that the weapon (or the golem's fist) lands on
- * the defender; longer weapons stand a little further off.
+ * A capture fight, played on the board itself as in the 1988 game: the attacker walks up
+ * to the defender, strikes, the defender falls and vanishes, and the attacker walks onto
+ * the square. planBattle turns a capture into a timetable; battlePose says where both
+ * fighters stand at any moment of it. Pure maths, no WebGL.
+ */
+
+/**
+ * Gap between the two fighters' centres when the blow lands, in squares. Longer weapons
+ * stand a little further off.
  */
 export const STRIKE_DISTANCE = Object.freeze({
   p: 0.6, // spear
@@ -39,139 +20,151 @@ export const STRIKE_DISTANCE = Object.freeze({
   k: 0.65, // greatsword
 })
 
-function clamp(value, minimum, maximum) {
-  return Math.min(maximum, Math.max(minimum, value))
+/** How much faster a Short battle runs. */
+export const SHORT_SPEED = 1.8
+/** Squares per second on the way to the fight and onto the won square. */
+export const MARCH_SPEED = 1.7
+/** The blow always gets at least this much of its clip, so the wind-up shows. */
+const MIN_WINDUP = 1
+/** Seconds the fallen defender lies there, and then takes to sink away. */
+const LIE_TIME = 0.35
+const SINK_TIME = 0.6
+const SINK_DEPTH = 0.7
+
+const clamp01 = (value) => Math.min(1, Math.max(0, value))
+const smooth = (value) => {
+  const t = clamp01(value)
+  return t * t * (3 - 2 * t)
+}
+const mix = (a, b, t) => a.map((value, index) => value + (b[index] - value) * t)
+
+/** Yaw that turns a unit (front along −Z at yaw 0) to look from one point to another. */
+export function yawTowards(from, to) {
+  return Math.atan2(from[0] - to[0], from[2] - to[2])
 }
 
-function seedFraction(seed) {
-  const text = String(seed)
-  let hash = 2166136261
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619)
-  }
-  return (hash >>> 0) / 4294967295
+/** Shortest way round from one yaw to another. */
+export function mixYaw(from, to, t) {
+  const turn = Math.atan2(Math.sin(to - from), Math.cos(to - from))
+  return from + turn * clamp01(t)
 }
 
-function clipDuration(table, piece, clip) {
-  const value = table?.[`${piece.color}_${piece.type}`]?.[clip]
-  if (!Number.isFinite(value) || value <= 0) {
-    throw new Error(`Missing positive ${clip} duration for ${piece.color}_${piece.type}`)
-  }
+/** Distance walked `time` seconds into the clip. */
+function travelAt(path, time) {
+  const at = clamp01(time / ((path.offsets.length - 1) * path.step)) * (path.offsets.length - 1)
+  const index = Math.min(path.offsets.length - 2, Math.floor(at))
+  return path.offsets[index] + (path.offsets[index + 1] - path.offsets[index]) * (at - index)
+}
+
+function positive(value, name) {
+  if (!Number.isFinite(value) || value <= 0) throw new Error(`Missing positive ${name} duration`)
   return value
 }
 
-/** How much faster a fight clip plays in Short battles. */
-export const SHORT_FIGHT_SPEED = 1.8
-
 /**
- * The attacker's fight clip and the moment its blow lands (fightHit, seconds into the
- * clip; scripts/assets/make_fight_clips.py writes it to fightTiming.json), or null when
- * the unit has no fight clip and the battle uses walk + attack instead.
+ * @param event capture event (from, to, defenderSquare, attacker, defender)
+ * @param options.fight  { duration, hit } of the attacker's fight clip, in seconds
+ * @param options.path   { step, offsets }: how far that clip has carried the body forward,
+ *                       in squares, every `step` seconds
+ * @param options.reactions { hit, death }: lengths of the defender's clips
  */
-function fightClip(table, piece) {
-  const entry = table?.[`${piece.color}_${piece.type}`]
-  const { fight, fightHit } = entry ?? {}
-  if (!Number.isFinite(fight) || !Number.isFinite(fightHit) || fightHit <= 0 || fightHit >= fight) {
-    return null
-  }
-  return { duration: fight, hitTime: fightHit }
-}
+export function planBattle(event, { mode = 'full', fight, path, reactions }) {
+  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
+  positive(fight?.duration, 'fight')
+  positive(fight?.hit, 'fight hit')
+  if (fight.hit >= fight.duration) throw new Error('The blow must land inside the fight clip')
 
-function rounded(value) {
-  return Number(value.toFixed(3))
-}
+  const speed = mode === 'full' ? 1 : SHORT_SPEED
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  const gap = distance - STRIKE_DISTANCE[event.attacker.type]
+  const reach = travelAt(path, fight.hit)
 
-/**
- * Convert a capture and measured GLB clip lengths into deterministic choreography.
- * clipDurations is keyed like units.js: w_p: { walk, attack, hit, death }, plus
- * { fight, fightHit } when the unit has a fight clip. With one, the attacker plays it
- * whole (it walks in, strikes and recovers on its own) and the defender reacts when its
- * blow lands; script.fight then tells the theater where that blow is in the clip.
- */
-export function planBattle(event, { mode = 'full', seed = 0, clipDurations } = {}) {
-  if (mode !== 'full' && mode !== 'short') {
-    throw new Error(`Unknown battle mode: ${mode}`)
+  // Far away: walk first, then play the whole clip. Close by: join the clip part-way
+  // through its own walk-in, where just the right distance is left.
+  const march = Math.max(0, gap - reach)
+  let clipStart = 0
+  if (march === 0) {
+    const latest = Math.max(0, fight.hit - MIN_WINDUP)
+    while (clipStart < latest && reach - travelAt(path, clipStart) > gap) clipStart += path.step
+    clipStart = Math.min(clipStart, latest)
   }
 
-  const attacker = {
-    type: event.promotion ?? event.attacker.type,
-    color: event.attacker.color,
-    mark: 'A',
-  }
-  const defender = { ...event.defender, mark: 'B' }
-  const fight = fightClip(clipDurations, attacker)
-  const hit = clipDuration(clipDurations, defender, 'hit')
-  const death = clipDuration(clipDurations, defender, 'death')
-  const full = mode === 'full'
-  const scale = full ? 1 : 0.55
-  const reaction = clamp(hit * 0.5 * scale, full ? 0.2 : 0.1, full ? 0.65 : 0.35)
-  const fall = clamp(death * 0.65 * scale, full ? 0.55 : 0.3, full ? 1.5 : 0.8)
-  const jitter = (seedFraction(seed) - 0.5) * (full ? 0.24 : 0.12)
-  const tail = full ? 1 : 0.45
-  let attackAt, hitAt, strike, duration
-  if (fight) {
-    // The clip sets the pace: the hit lands on its blow, the close-up comes in just
-    // before it, and the fade waits for the defender to fall.
-    const speed = full ? 1 : SHORT_FIGHT_SPEED
-    hitAt = rounded(fight.hitTime / speed)
-    attackAt = rounded(Math.max(0, hitAt - (full ? 0.8 : 0.45)))
-    strike = hitAt - attackAt
-    duration = rounded(clamp(hitAt + reaction + fall + tail + jitter, full ? 3 : 1.5, full ? 8 : 4))
-  } else {
-    const walk = clipDuration(clipDurations, attacker, 'walk')
-    const attack = clipDuration(clipDurations, attacker, 'attack')
-    const approach = clamp(walk * 0.45 * scale, full ? 0.45 : 0.25, full ? 1.2 : 0.6)
-    strike = clamp(attack * 0.5 * scale, full ? 0.3 : 0.15, full ? 1.2 : 0.65)
-    duration = rounded(clamp(
-      approach + strike + reaction + fall + tail + jitter,
-      full ? 3 : 1.5,
-      full ? 6 : 2.5,
-    ))
-    attackAt = rounded(approach)
-    hitAt = rounded(attackAt + strike)
-  }
-  const deathAt = rounded(hitAt + reaction)
-  const signature = SIGNATURES.find(({ matches }) => matches(event))
-  const matchup = signature?.id ?? 'generic'
-  const shot = signature?.shot ?? 'close-attacker'
-  const sound = signature?.sound ?? 'sword-hit'
-
-  const attackerBeats = fight
-    ? [{ t: 0, actor: 'attacker', clip: 'fight' }]
-    : [
-        { t: 0, actor: 'attacker', clip: 'walk', to: 'engage' },
-        { t: attackAt, actor: 'attacker', clip: 'attack' },
-      ]
-  const beats = [
-    { t: 0, shot: 'wide-two-shot' },
-    ...attackerBeats,
-    { t: attackAt, shot: shot },
-    { t: hitAt, sound },
-    { t: hitAt, actor: 'defender', clip: 'hit' },
-    { t: deathAt, shot: 'close-defender' },
-    { t: deathAt, actor: 'defender', clip: 'death' },
-  ]
-
-  if (matchup === 'pawn-spear-duel') {
-    beats.push({ t: rounded(attackAt + strike * 0.45), sound: 'spear-clash' })
-  }
-
-  beats.push({ t: rounded(duration - (full ? 0.45 : 0.25)), shot: 'fade-out' })
-  beats.sort((a, b) => a.t - b.t)
+  const fightAt = march / (MARCH_SPEED * speed)
+  const hitAt = fightAt + (fight.hit - clipStart) / speed
+  const deathAt = hitAt + Math.min(0.6, positive(reactions?.hit, 'hit') * 0.5) / speed
+  const sinkAt = deathAt + (Math.min(1.9, positive(reactions?.death, 'death')) + LIE_TIME) / speed
+  const settleAt = Math.max(
+    fightAt + (fight.duration - clipStart) / speed,
+    sinkAt + (SINK_TIME * 0.5) / speed,
+  )
 
   return {
-    duration,
-    arena: 'courtyard',
-    matchup,
-    strikeDistance: STRIKE_DISTANCE[attacker.type],
-    fight: fight && { hitTime: fight.hitTime, speed: full ? 1 : SHORT_FIGHT_SPEED },
-    actors: { attacker, defender },
-    capture: {
-      from: event.from,
-      to: event.to,
-      defenderSquare: event.defenderSquare,
-      promotion: event.promotion ?? null,
+    speed,
+    march,
+    clipStart,
+    fightAt,
+    hitAt,
+    deathAt,
+    sinkAt,
+    settleAt,
+    duration: settleAt + 0.8 / speed,
+    gap,
+    fight: { duration: fight.duration, hit: fight.hit },
+    path: { step: path.step, offsets: [...path.offsets] },
+    from,
+    target,
+    to: squareToWorld(event.to),
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
     },
-    beats,
   }
+}
+
+/** Where each fighter stands, which way it looks and which clip it plays. */
+export function battlePose(plan, elapsed) {
+  const { from, target, to, fight, path, speed } = plan
+  const along = (distance) => {
+    const full = Math.hypot(target[0] - from[0], target[2] - from[2])
+    return mix(from, target, distance / full)
+  }
+  const clipTime = Math.min(
+    fight.duration,
+    plan.clipStart + Math.max(0, elapsed - plan.fightAt) * speed,
+  )
+  const forward = yawTowards(from, target)
+  const attacker = { action: 'fight', yaw: forward }
+
+  if (elapsed < plan.fightAt) {
+    attacker.action = 'walk'
+    attacker.position = along(plan.march * (elapsed / plan.fightAt))
+  } else {
+    // The clip carries the body; the small difference to where the blow must land is
+    // spread over the walk-in.
+    const walked = travelAt(path, clipTime) - travelAt(path, plan.clipStart)
+    const planned = travelAt(path, fight.hit) - travelAt(path, plan.clipStart)
+    const correction = plan.gap - plan.march - planned
+    const share = clamp01((clipTime - plan.clipStart) / (fight.hit - plan.clipStart))
+    const reached = along(plan.march + walked + correction * share)
+    const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+    attacker.position = mix(reached, to, smooth(settle))
+    if (settle > 0) {
+      attacker.action = settle < 0.85 ? 'walk' : 'idle'
+      attacker.yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
+    }
+  }
+  attacker.yaw = mixYaw(plan.homeYaw.attacker, attacker.yaw, elapsed / 0.2)
+
+  const sink = smooth((elapsed - plan.sinkAt) / (SINK_TIME / speed))
+  const defender = {
+    action: elapsed < plan.hitAt ? 'idle' : elapsed < plan.deathAt ? 'hit' : 'death',
+    // Turns to face the attacker as it closes in.
+    yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.hitAt)),
+    position: [target[0], -SINK_DEPTH * sink, target[2]],
+    visible: sink < 1,
+  }
+
+  return { attacker, defender }
 }

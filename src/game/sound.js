@@ -97,20 +97,11 @@ const RECIPES = {
       gain: 0.035,
     })
   },
+  // A bell, as in the NES version: a struck note with two fading overtones.
   [SOUND_KINDS.check]: (audio) => {
-    scheduleTone(audio, {
-      frequency: 660,
-      duration: 0.09,
-      type: 'square',
-      gain: 0.05,
-    })
-    scheduleTone(audio, {
-      frequency: 880,
-      start: 0.1,
-      duration: 0.11,
-      type: 'square',
-      gain: 0.045,
-    })
+    scheduleTone(audio, { frequency: 660, duration: 1.4, gain: 0.06 })
+    scheduleTone(audio, { frequency: 1822, duration: 0.7, gain: 0.025 })
+    scheduleTone(audio, { frequency: 3564, duration: 0.3, gain: 0.012 })
   },
   [SOUND_KINDS.gameOver]: (audio) => {
     scheduleTone(audio, {

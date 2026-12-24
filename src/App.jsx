@@ -22,8 +22,10 @@ import {
 } from './game/history.js'
 import { getOrientedBoard } from './game/board.js'
 import {
+  boardAfterMate,
   describePosition,
   getCheckedKingSquare,
+  getMateEvent,
   getTurnGlow,
 } from './game/boardSignals.js'
 import { getLastMove } from './game/lastMove.js'
@@ -98,8 +100,8 @@ export default function App() {
   const [activeMove, setActiveMove] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
-  // The mated position whose king has already had its fall, so it plays once.
-  const [fallenFen, setFallenFen] = useState(null)
+  // The mated position whose last fight has been shown, so it plays once.
+  const [foughtFen, setFoughtFen] = useState(null)
   const [pendingPromotion, setPendingPromotion] = useState(null)
   const soundController = useMemo(() => createSoundController(), [])
   const [soundMuted, setSoundMuted] = useState(() => soundController.isMuted())
@@ -108,6 +110,17 @@ export default function App() {
     setSelected(null)
     setLegalMoves([])
   }, [])
+
+  // Check bell or game-over cue held back until the fight is over.
+  const laterCue = useRef(null)
+  const playLaterCue = useCallback(() => {
+    if (laterCue.current) soundController.play(laterCue.current)
+    laterCue.current = null
+  }, [soundController])
+  const playBlow = useCallback(
+    () => soundController.play(SOUND_KINDS.capture),
+    [soundController],
+  )
 
   // Shared reset for selection + in-flight battle/move presentation so
   // undo/reset/mode changes/timeout never leave desynced animated pieces.
@@ -120,6 +133,7 @@ export default function App() {
     setCopyStatus(cleared.copyStatus)
     setThinking(cleared.thinking)
     setPendingPromotion(null)
+    laterCue.current = null
     presentationGate.clear()
   }, [presentationGate])
 
@@ -243,13 +257,15 @@ export default function App() {
       setActiveMove(quiet)
     }
 
-    soundController.play(
-      resolveMoveSound({
-        captured: Boolean(move.captured),
-        feedback: getPositionFeedback(chess),
-        isDraw: chess.isDraw(),
-      }),
-    )
+    const cue = resolveMoveSound({
+      captured: Boolean(move.captured),
+      feedback: getPositionFeedback(chess),
+      isDraw: chess.isDraw(),
+    })
+    const fightComes = fightsOn && (capture || chess.isCheckmate())
+    // With a fight on the board, the blow makes its own sound and the rest waits for it.
+    laterCue.current = fightComes && cue !== SOUND_KINDS.capture ? cue : null
+    if (!fightComes) soundController.play(cue)
 
     updateScreen()
   }
@@ -554,10 +570,12 @@ export default function App() {
 
   const completeCapture = useCallback((eventId) => {
     finishPresentation(eventId)
+    // A mating capture is followed by the fight with the king; its cue waits for that.
+    if (!chess.isCheckmate()) playLaterCue()
     setActiveCapture((current) =>
       current?.id === eventId ? null : current,
     )
-  }, [finishPresentation])
+  }, [chess, finishPresentation, playLaterCue])
 
   const completeMove = useCallback((eventId) => {
     finishPresentation(eventId)
@@ -586,12 +604,15 @@ export default function App() {
   const gameOver = chess.isGameOver() || Boolean(matchResult)
   const fen = chess.fen()
   const animating = Boolean(activeCapture || activeMove)
-  const kingMustFall =
-    chess.isCheckmate() &&
-    battleMode !== 'off' &&
-    !reducedMotion &&
-    fallenFen !== fen
-  const completeKingFall = useCallback(() => setFallenFen(fen), [fen])
+  const fightsOn = battleMode !== 'off' && !reducedMotion
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- one event per position
+  const mate = useMemo(() => getMateEvent(chess, lastMove), [chess, fen])
+  const mateFight =
+    fightsOn && foughtFen !== fen ? mate : null
+  const completeMateFight = useCallback(() => {
+    setFoughtFen(fen)
+    playLaterCue()
+  }, [fen, playLaterCue])
 
   const startNewGame = () => {
     setMenuOpen(false)
@@ -612,7 +633,7 @@ export default function App() {
       </p>
 
       <ChessBoard3D
-        board={board}
+        board={mate && foughtFen === fen ? boardAfterMate(board, mate) : board}
         orientation={orientation}
         selected={selected}
         legalMoves={legalMoves}
@@ -622,13 +643,14 @@ export default function App() {
         disabled={thinking || gameOver || Boolean(pendingPromotion)}
         feedback={matchFeedback}
         onSquareClick={handleClick}
+        onBlow={playBlow}
         onCaptureComplete={completeCapture}
         onMoveComplete={completeMove}
         battleMode={battleMode}
-        checkedSquare={getCheckedKingSquare(chess)}
+        checkedSquare={foughtFen === fen ? null : getCheckedKingSquare(chess)}
         turnGlow={getTurnGlow({ mode, turn: chess.turn(), gameOver })}
-        fallenKing={kingMustFall ? chess.turn() : null}
-        onKingFallComplete={completeKingFall}
+        mateFight={mateFight}
+        onMateFightComplete={completeMateFight}
       />
 
       <MenuButton onClick={() => setMenuOpen(true)} />
@@ -642,7 +664,7 @@ export default function App() {
         />
       ) : null}
 
-      {gameOver && matchAlert && !animating && !kingMustFall && !menuOpen ? (
+      {gameOver && matchAlert && !animating && !mateFight && !menuOpen ? (
         <EndCard
           alert={matchAlert}
           onMenu={() => setMenuOpen(true)}

@@ -17,17 +17,12 @@ const BOARD_SURFACE_Y = 0.04
  */
 const IDLE_LOD_DISTANCE = 11
 
-const teamColor = {
-  w: '#f2ddad',
-  b: '#5978b8',
-}
-
 export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) {
   const { scene, animations, props, propScenes } = useUnit(piece)
   const { camera } = useThree()
   const lodTick = useRef(0)
 
-  const { actor, crownY } = useMemo(() => {
+  const actor = useMemo(() => {
     const instance = clone(scene)
 
     instance.traverse((node) => {
@@ -46,9 +41,9 @@ export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) 
     })
 
     // Size the body first, so a tall spear doesn't shrink the unit holding it.
-    const { height } = normalizeIvoryActor(instance, piece.type)
+    normalizeIvoryActor(instance, piece.type)
     attachProps(instance, props, propScenes)
-    return { actor: instance, crownY: height + 0.08 }
+    return instance
   }, [scene, piece.type, props, propScenes])
 
   const mixer = useMemo(() => new AnimationMixer(actor), [actor])
@@ -88,10 +83,6 @@ export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) 
     mixer.update(delta)
   })
 
-  // Ring radii in world units (group is unscaled — actor carries the normalize).
-  const ringInner = 0.28
-  const ringOuter = 0.36
-
   const facing = yaw ?? (piece.color === 'b' ? Math.PI : 0)
 
   return (
@@ -104,22 +95,10 @@ export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) 
       <group rotation-y={MODEL_TURN}>
         <primitive object={actor} dispose={null} />
       </group>
-      <mesh position-y={0.01} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[ringInner, ringOuter, 24]} />
-        <meshBasicMaterial
-          color={selected ? '#ffd45a' : teamColor[piece.color]}
-          transparent
-          opacity={selected ? 0.95 : 0.72}
-        />
-      </mesh>
-      {(piece.type === 'q' || piece.type === 'k') && (
-        <mesh position-y={crownY} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.14, 0.04, 8, 16]} />
-          <meshStandardMaterial
-            color={piece.type === 'k' ? '#ffd45a' : '#d995ff'}
-            emissive={piece.type === 'k' ? '#9b6512' : '#682c86'}
-            emissiveIntensity={0.45}
-          />
+      {selected && (
+        <mesh position-y={0.01} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[0.3, 0.39, 32]} />
+          <meshBasicMaterial color="#ffd45a" transparent opacity={0.95} />
         </mesh>
       )}
     </group>

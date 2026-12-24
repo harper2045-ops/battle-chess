@@ -7,6 +7,7 @@ import {
   quietMoveDistance,
   quietMoveDuration,
   restingYaw,
+  stepAside,
 } from './moveAnimation.js'
 
 describe('3D quiet move presentation', () => {
@@ -39,11 +40,27 @@ describe('3D quiet move presentation', () => {
     expect(mid[2]).toBeGreaterThan(squareToWorld('e4')[2])
   })
 
-  it('hops knights off the board surface mid-jump', () => {
+  it('walks at a steady pace, knights on the ground like everyone else', () => {
     const event = { from: 'b1', to: 'c3' }
-    expect(getQuietMovePose(event, 0)[1]).toBeCloseTo(0)
-    expect(getQuietMovePose(event, 0.5)[1]).toBeGreaterThan(0.2)
-    expect(getQuietMovePose(event, 1)[1]).toBeCloseTo(0)
+    let last = getQuietMovePose(event, 0)
+    for (let t = 0.01; t <= 1; t += 0.01) {
+      const next = getQuietMovePose(event, t)
+      expect(next[1]).toBe(0)
+      expect(Math.hypot(next[0] - last[0], next[2] - last[2])).toBeLessThan(0.03)
+      last = next
+    }
+  })
+
+  it('makes pieces beside a knight step aside, away from its path', () => {
+    const b2 = stepAside('b2', 'b1', 'c3')
+    const c2 = stepAside('c2', 'b1', 'c3')
+    expect(b2[0]).toBeLessThan(-0.15)
+    expect(c2[0]).toBeGreaterThan(0.15)
+    expect(stepAside('b1', 'b1', 'c3')).toEqual([0, 0])
+    expect(stepAside('h7', 'b1', 'c3')).toEqual([0, 0])
+    // Straight and diagonal walkers have room already.
+    expect(stepAside('b3', 'a1', 'a8')).toEqual([0, 0])
+    expect(stepAside('b1', 'a1', 'h8')).toEqual([0, 0])
   })
 
   it('yaws toward the destination while walking then settles', () => {
@@ -53,8 +70,8 @@ describe('3D quiet move presentation', () => {
     expect(getQuietMoveYaw(event, 1, 'w')).toBeCloseTo(restingYaw('w'))
 
     const lateral = { from: 'e2', to: 'h2' }
-    // east along rank: +X → yaw toward +X from -Z forward ≈ +PI/2
-    expect(getQuietMoveYaw(lateral, 0.4, 'w')).toBeCloseTo(Math.PI / 2)
+    // East along the rank: front is -Z at yaw 0, and a quarter turn right is -PI/2.
+    expect(getQuietMoveYaw(lateral, 0.4, 'w')).toBeCloseTo(-Math.PI / 2)
     expect(getQuietMoveYaw(lateral, 1, 'b')).toBeCloseTo(restingYaw('b'))
   })
 })

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   captureDuration,
@@ -12,22 +12,22 @@ import {
   getQuietMovePose,
   getQuietMoveYaw,
   quietMoveDuration,
+  stepAside,
 } from '../battle/moveAnimation.js'
 import { FantasyPiece } from './FantasyPiece.jsx'
 import { BoardStage } from './BoardStage.jsx'
 import { useBoardWood } from './useBoardWood.js'
-import { BattleTheater, KingFallTheater } from './BattleTheater.jsx'
+import { BoardFight } from './BoardFight.jsx'
 import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
-import { planBattle } from '../battle/planBattle.js'
-import fightTiming from '../battle/fightTiming.json'
-import { unitKey } from '../battle/units.js'
-import { useUnit } from '../battle/useUnit.js'
 import {
   isLastMoveSquare,
   squareHighlightColor,
 } from '../game/lastMove.js'
 import { getBoardCamera } from '../game/boardCamera.js'
 import { detectCoarsePointer, getSquareHitHeight } from '../game/boardInput.js'
+
+/** Shared, so an unmoved piece keeps the same props. */
+const NO_OFFSET = [0, 0]
 
 const pieceNames = {
   p: 'Pawn',
@@ -337,31 +337,16 @@ function QuietMoveActors({ event, onComplete, reducedMotion }) {
   )
 }
 
-function BattleCapture({ event, mode, onComplete }) {
-  const attackerPiece = useMemo(() => ({
-    ...event.attacker,
-    type: event.promotion ?? event.attacker.type,
-  }), [event])
-  const attacker = useUnit(attackerPiece)
-  const defender = useUnit(event.defender)
-  const complete = useCallback(() => onComplete(event.id), [event.id, onComplete])
-  const script = useMemo(() => {
-    // Clip lengths from the GLB, plus where each fight clip's blow lands (fightTiming.json).
-    const durations = (animations, piece) => ({
-      ...Object.fromEntries(animations.map((clip) => [clip.name, clip.duration])),
-      fightHit: fightTiming[unitKey(piece)]?.hit,
-    })
-    return planBattle(event, {
-      mode,
-      seed: event.id,
-      clipDurations: {
-        [unitKey(attackerPiece)]: durations(attacker.animations, attackerPiece),
-        [unitKey(event.defender)]: durations(defender.animations, event.defender),
-      },
-    })
-  }, [event, mode, attackerPiece, attacker.animations, defender.animations])
-
-  return <BattleTheater script={script} onComplete={complete} />
+/** Shuffles a standing piece out of a walker's way, and back once it has passed. */
+function StepAside({ offset, children }) {
+  const group = useRef()
+  useFrame((_, delta) => {
+    const ease = 1 - Math.exp(-Math.min(delta, 0.1) * 6)
+    const { position } = group.current
+    position.x += (offset[0] - position.x) * ease
+    position.z += (offset[1] - position.z) * ease
+  })
+  return <group ref={group}>{children}</group>
 }
 
 function Scene({
@@ -374,6 +359,7 @@ function Scene({
   activeMove,
   disabled,
   onSquareClick,
+  onBlow,
   onCaptureComplete,
   onMoveComplete,
   reducedMotion,
@@ -381,27 +367,18 @@ function Scene({
   battleMode,
   checkedSquare,
   turnGlow,
-  fallenKing,
-  onKingFallComplete,
+  mateFight,
+  onMateFightComplete,
 }) {
   const legal = useMemo(() => new Set(legalMoves), [legalMoves])
   const hitHeight = getSquareHitHeight(coarsePointer)
   const textures = useBoardWood()
 
-  if (activeCapture && battleMode !== 'off' && !reducedMotion) {
-    return (
-      <BattleCapture
-        key={activeCapture.id}
-        event={activeCapture}
-        mode={battleMode}
-        onComplete={onCaptureComplete}
-      />
-    )
-  }
-
-  if (fallenKing && !activeCapture && !activeMove) {
-    return <KingFallTheater color={fallenKing} onComplete={onKingFallComplete} />
-  }
+  const animating = Boolean(activeCapture || activeMove)
+  const fightsOn = battleMode !== 'off' && !reducedMotion
+  const mate = mateFight && !animating ? mateFight : null
+  const fight = fightsOn ? activeCapture ?? mate : null
+  const walker = activeMove ?? fight
 
   return (
     <>
@@ -417,9 +394,10 @@ function Scene({
         const isLastMove = isLastMoveSquare(lastMove, square)
         const isDark = (file + rank) % 2 === 0
         const hideCommittedAttacker =
-          activeCapture &&
-          square === activeCapture.to &&
-          piece?.color === activeCapture.attacker.color
+          (activeCapture &&
+            square === activeCapture.to &&
+            piece?.color === activeCapture.attacker.color) ||
+          (mate && (square === mate.from || square === mate.to))
         const hideQuietMover =
           activeMove &&
           piece?.color === activeMove.piece.color &&
@@ -468,19 +446,31 @@ function Scene({
               </mesh>
             )}
             {piece && !hideCommittedAttacker && !hideQuietMover && (
-              <>
+              <StepAside offset={walker ? stepAside(square, walker.from, walker.to) : NO_OFFSET}>
                 <mesh position={[0.04, 0.046, 0.05]} rotation-x={-Math.PI / 2}>
                   <planeGeometry args={[0.9, 0.9]} />
                   <meshBasicMaterial map={textures.shadow} transparent opacity={0.56} depthWrite={false} />
                 </mesh>
                 <Piece piece={piece} selected={isSelected} />
-              </>
+              </StepAside>
             )}
           </group>
         )
       })}
 
-      {activeCapture && (
+      {fight && (
+        <Suspense fallback={null}>
+          <BoardFight
+            key={fight.id}
+            event={fight}
+            mode={battleMode}
+            onBlow={onBlow}
+            onComplete={fight === mate ? onMateFightComplete : onCaptureComplete}
+          />
+        </Suspense>
+      )}
+
+      {activeCapture && !fightsOn && (
         <CaptureActors
           key={activeCapture.id}
           event={activeCapture}
@@ -498,10 +488,10 @@ function Scene({
         />
       )}
 
-      {checkedSquare && !activeCapture && !activeMove && (
+      {checkedSquare && !animating && !mate && (
         <CheckGlow square={checkedSquare} reducedMotion={reducedMotion} />
       )}
-      {turnGlow && !activeCapture && !activeMove && <TurnGlow color={turnGlow} />}
+      {turnGlow && !animating && <TurnGlow color={turnGlow} />}
     </>
   )
 }
@@ -517,24 +507,22 @@ export function ChessBoard3D({
   disabled,
   feedback,
   onSquareClick,
+  onBlow,
   onCaptureComplete,
   onMoveComplete,
   battleMode = 'full',
   checkedSquare = null,
   turnGlow = null,
-  fallenKing = null,
-  onKingFallComplete,
+  mateFight = null,
+  onMateFightComplete,
 }) {
   const reducedMotion = useReducedMotion()
   const coarsePointer = useCoarsePointer()
   const animating = Boolean(activeCapture || activeMove)
-  const cutaway =
-    (activeCapture && battleMode !== 'off' && !reducedMotion) ||
-    (fallenKing && !animating)
 
   return (
     <div
-      className={`chess-board-3d chess-board-3d--${feedback}${cutaway ? ' chess-board-3d--cutaway' : ''}${coarsePointer ? ' chess-board-3d--coarse' : ''}`}
+      className={`chess-board-3d chess-board-3d--${feedback}${coarsePointer ? ' chess-board-3d--coarse' : ''}`}
     >
       <Canvas
         aria-label="Interactive 3D chess board"
@@ -552,6 +540,7 @@ export function ChessBoard3D({
           activeMove={activeMove}
           disabled={disabled}
           onSquareClick={onSquareClick}
+          onBlow={onBlow}
           onCaptureComplete={onCaptureComplete}
           onMoveComplete={onMoveComplete}
           reducedMotion={reducedMotion}
@@ -559,8 +548,8 @@ export function ChessBoard3D({
           battleMode={battleMode}
           checkedSquare={checkedSquare}
           turnGlow={turnGlow}
-          fallenKing={fallenKing}
-          onKingFallComplete={onKingFallComplete}
+          mateFight={mateFight}
+          onMateFightComplete={onMateFightComplete}
         />
       </Canvas>
 

@@ -1,12 +1,21 @@
 import { squareToWorld } from './captureAnimation.js'
+import { yawTowards } from './planBattle.js'
 
-/** Base quiet-move slide (ms); distance adds more so long marches feel longer. */
-export const quietMoveBaseMs = 380
-export const quietMovePerSquareMs = 140
+/** A walk, not a slide: pieces march to their square as in the 1988 game. */
+export const quietMoveBaseMs = 350
+export const quietMovePerSquareMs = 520
 
-function easeInOutCubic(t) {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+/** Steady pace with a short start and stop. */
+function marchEase(t) {
+  const ramp = 0.12
+  const peak = 1 / (1 - ramp)
+  if (t < ramp) return (peak * t * t) / (2 * ramp)
+  if (t > 1 - ramp) return 1 - (peak * (1 - t) * (1 - t)) / (2 * ramp)
+  return peak * (t - ramp / 2)
 }
+
+/** How close a passer-by comes before a standing piece makes room (squares). */
+const PASSING_ROOM = 0.7
 
 /** Resting face: white toward -Z (up-board), black toward +Z. */
 export function restingYaw(color) {
@@ -28,8 +37,8 @@ export function getQuietMoveYaw(event, progress, color) {
   const dz = to[2] - from[2]
   if (Math.hypot(dx, dz) < 1e-6) return settle
 
-  // Ivory models face -Z at rotation-y 0 (white's home facing).
-  return Math.atan2(dx, -dz)
+  // Units face -Z at rotation-y 0 (white's home facing).
+  return yawTowards(from, to)
 }
 
 /** Chebyshev steps for sliders; euclidean for knights so jumps aren't too slow. */
@@ -56,22 +65,33 @@ export function getQuietMoveAction(progress, reducedMotion = false) {
   return 'walk'
 }
 
-/**
- * World-space pose for a quiet march. Knights get a small hop; sliders stay grounded.
- */
+/** World-space position on a quiet march. Everyone walks, knights included. */
 export function getQuietMovePose(event, progress) {
-  const t = Math.max(0, Math.min(1, progress))
-  const eased = easeInOutCubic(t)
+  const t = marchEase(Math.max(0, Math.min(1, progress)))
   const from = squareToWorld(event.from)
   const to = squareToWorld(event.to)
-  const df = Math.abs(event.from.charCodeAt(0) - event.to.charCodeAt(0))
-  const dr = Math.abs(Number(event.from[1]) - Number(event.to[1]))
-  const isKnight = df > 0 && dr > 0 && df !== dr
-  const hop = isKnight ? Math.sin(eased * Math.PI) * 0.42 : 0
+  return [from[0] + (to[0] - from[0]) * t, 0, from[2] + (to[2] - from[2]) * t]
+}
 
-  return [
-    from[0] + (to[0] - from[0]) * eased,
-    hop,
-    from[2] + (to[2] - from[2]) * eased,
-  ]
+/**
+ * How far a piece on `square` steps aside, [x, z], while another walks from→to. Only
+ * knights ever pass between standing pieces, so in practice this is their path.
+ */
+export function stepAside(square, from, to) {
+  if (square === from || square === to) return [0, 0]
+  const [ax, , az] = squareToWorld(from)
+  const [bx, , bz] = squareToWorld(to)
+  const [px, , pz] = squareToWorld(square)
+  const length = Math.hypot(bx - ax, bz - az)
+  if (length < 1e-6) return [0, 0]
+  const ux = (bx - ax) / length
+  const uz = (bz - az) / length
+  const along = (px - ax) * ux + (pz - az) * uz
+  if (along <= 0 || along >= length) return [0, 0]
+  // Signed distance to the side of the path.
+  const side = (px - ax) * -uz + (pz - az) * ux
+  const room = PASSING_ROOM - Math.abs(side)
+  if (room <= 0) return [0, 0]
+  const push = Math.sign(side) * room
+  return [-uz * push, ux * push]
 }

@@ -10,7 +10,7 @@ export const BOARD_CAMERA_TILT = 52
 export const BOARD_CAMERA_FOV = 32
 /** Half the board's width including its frame, in squares. */
 const BOARD_HALF = 4.7
-/** Top of the tallest unit's crown marker. */
+/** Top of the tallest unit's head and weapon. */
 const PIECE_TOP = 1.25
 /** Share of the screen left free around the board. */
 const MARGIN = 0.015

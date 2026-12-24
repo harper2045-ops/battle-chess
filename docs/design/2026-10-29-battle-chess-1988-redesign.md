@@ -21,12 +21,12 @@ Stockfish only picks moves, and nothing in presentation can change an outcome.
 |---|-------|----------|
 | 1 | Who builds | Kimi K3.1 Pro gets the hardest code tasks first (handoff: `docs/handoff/kimi-k3.1-pro.md`). Claude does asset and audio generation and finishes whatever Kimi doesn't. |
 | 2 | Art style | Medieval fantasy. |
-| 3 | Battles | 1988-style: a **cutaway** fight scene for every capture, then back to the board. Not an on-board camera push-in. |
+| 3 | Battles | **Changed by the user on 2026-12-24: fights happen on the board**, on the squares, with the rest of the army looking on. No dark screen, no camera cut. (Was: a cutaway scene for every capture.) See "Fights on the board". |
 | 4 | Models | Generate, rig and animate fully locally on this Mac with open models (see "Asset pipeline"). No Mixamo. The current Ivory Kingdom rigged characters are the placeholder cast until generated ones exist. |
 | 5 | Base branch | Build from `main` (animated fantasy characters). The sci-fi static pieces on `polish/touch-mobile-board` are parked, not merged. |
 | 6 | Play screen | Board fills the screen edge to edge. No clocks, captured pieces, banners, battle report, "Selected", move history, material bar or bot-thinking card. One small corner menu button that fades when idle. |
-| 7 | Camera | One fixed 1988-style 3/4 perspective. No user zoom, orbit or pan. The only camera change is the battle cutaway. Flip board still works (it swaps which side is at the bottom). |
-| 8 | Surroundings | Nothing that competes with the board. Dark, quiet background (a soft vignette or a very dim floor), no scenery. Battle cutaways get their own small arena set; that's where the spectacle goes. |
+| 7 | Camera | One fixed 1988-style 3/4 perspective that never changes, not even for fights (2026-12-24). No user zoom, orbit or pan. Flip board still works (it swaps which side is at the bottom). |
+| 8 | Surroundings | Nothing that competes with the board. Dark, quiet background (a soft vignette or a very dim floor), no scenery. No arena sets: fights stay on the board (2026-12-24). |
 | 9 | Platform | Desktop browser, 60 fps. Mobile is out of scope for now (don't break touch input that already works, but don't design for it). |
 | 10 | Audio | Battle sounds and music are in scope, made with the user's local models (see "Audio pipeline"). |
 
@@ -60,6 +60,8 @@ The chess layer already emits structured events (`src/battle/battleEvents.js`):
 `onMoveComplete` before the next turn. That handshake is the seam, and it stays.
 
 ### New deep module: the battle theater
+
+> **Replaced on 2026-12-24** by "Fights on the board" below. Kept as history.
 
 One module owns everything about a cutaway fight. Callers learn two things:
 
@@ -425,7 +427,7 @@ The user chose weapons before compression. Loadout (decided here; flag if wrong)
   `model_path` takes any GLB), so animations match across sides.
 - All units are generated empty-handed, with weapons and shields as separate props
   (see "First test unit").
-5. **Arena sets** for cutaways: 1–3 small sets (castle courtyard, stone bridge,
+5. *(Dropped 2026-12-24, fights are on the board.)* **Arena sets** for cutaways: 1–3 small sets (castle courtyard, stone bridge,
    throne room for king deaths). Build in Blender from a few generated props, or a
    single generated panorama behind a simple floor. Not decided; keep it cheap.
 
@@ -574,15 +576,59 @@ Decisions 6–8 are now in the game:
 - **Board signals** (`BoardGlows.jsx`, `boardSignals.js`): red glow under a king in check,
   faint light along the back rank of the side to move in Human vs Human. A hidden
   `aria-live` line speaks every move, capture, check and result.
-- **Checkmate:** `KingFallTheater` (4.2 s, skippable) shows the beaten king fall, then the
-  end card with Rematch / Menu. Draws, Battles = Off and reduced motion go straight to
-  the card.
+- **Checkmate:** the mating piece walks up and defeats the king on the board (see "Fights
+  on the board"), then a result plate with Rematch / Menu appears along the bottom.
+  Draws, Battles = Off and reduced motion go straight to the plate.
 - **Menu:** new game, undo, redo, flip, opponent, side, difficulty, battles, sound, moves,
   PGN and credits. Choosing the option already in use does nothing (it used to restart).
 - **Promotion:** four portraits (`public/portraits/`), cut from the unarmed lineup sheets.
 - **Clocks:** every game is untimed; the clock code and components stay, unused on screen.
-- Cutaways now cut straight to their first shot instead of flying in from the board view.
-- Not measured: frame rate at full-screen size.
+- Frame rate: about 62 per second in a 1024 × 768 window on the user's Mac.
+
+### Fights on the board (2026-12-24)
+
+The user tested the cutaway and rejected it: "I want the battle to be on the board", as
+close to the 1988 game as possible.
+
+**What the original did** (sources: [Wikipedia](https://en.wikipedia.org/wiki/Battle_Chess),
+[ChessBase](https://en.chessbase.com/post/battle-chess),
+[3DO manual](https://archive.org/download/Panasonic3DOManuals/Battle%20Chess%20%28USA%29_text.pdf),
+[NES manual](https://archive.org/download/NESManuals/Battle%20Chess%20%28USA%29_text.pdf)):
+
+| 1988 | Ours |
+|---|---|
+| Fights on the board; only the NES version cut to a separate "Battle Zone" | Now the same |
+| Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
+| The checkmating piece fights and defeats the king | Now the same |
+| A bell rings on check (NES) | Now the same |
+| 35 different fights, many of them jokes | One fight per attacker (12 clips), not per pair |
+| Rook is a tower that turns into a rock monster | Always a golem |
+| Digitised battle sounds | One simple synthetic sound at the blow |
+| Red and blue armies | Ivory with blue, dark steel with red |
+| Suggest Move, Force Move, Replay, computer vs computer, 2D board, set up board, 10 levels | Undo, redo, three levels, two players or bot |
+
+Not confirmed by any source read: whether pieces stepped aside for knights, the original's
+board colours, and how plain check was animated.
+
+**How it works:**
+
+- `planBattle(event, { mode, fight, path, reactions })` makes a timetable and
+  `battlePose(plan, time)` says where both fighters are. Pure maths, tested without WebGL.
+- `BoardFight.jsx` plays it inside the normal board scene. The fight clip's own forward
+  walk is measured from the model, so feet and body move together. From far away the piece
+  marches first; from the next square the clip starts part-way through its walk-in.
+- The defender turns to face the attacker, falls, lies a moment and sinks into the board.
+  The winner then steps onto the square. En passant works the same way.
+- Click, Space or Esc skips. Full / Short / Off and reduced motion work as before.
+- Checkmate is shown as one extra fight (`getMateEvent`). chess.js never sees it.
+- Pieces beside a knight's path step aside (`stepAside`).
+- The coloured rings under pieces and over kings and queens are gone, as in the original.
+- The sound plays when the blow lands. Check and game-over sounds wait for the fight.
+- `BattleTheater.jsx` is no longer used. It stays until the user agrees to delete it.
+
+**Weapons repaired.** Shields and weapons looked speckled because their triangles were
+loose and shrinking the model deleted some, leaving holes. `pack_props.py` now joins them
+first, and takes the full-detail props from the armed units, since the originals are gone.
 
 ## Audio pipeline (from the user's local setup)
 
