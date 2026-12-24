@@ -2,12 +2,14 @@
 
 Real chess underneath. A cinematic war game on top.
 
-Battle Chess is a full rules-legal chess game rendered on a low-poly 3D
-battle board, with animated fantasy armies, capture "battle report" events,
+Battle Chess is a full rules-legal chess game rendered on a wooden 3D
+chessboard, with animated fantasy armies, capture "battle report" events,
 and an optional Stockfish opponent.
 
 ## Features
 
+- Mac Chess inspired board with maple and walnut grain, a mitred wood frame,
+  inlaid coordinates, soft contact shadows, and a charcoal tabletop.
 - Human vs Human and Human vs Bot play, with Easy / Medium / Hard Stockfish
   difficulty.
 - Legal move generation and game state via [chess.js](https://github.com/jhlywa/chess.js).

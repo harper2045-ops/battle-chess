@@ -14,6 +14,8 @@ import {
   quietMoveDuration,
 } from '../battle/moveAnimation.js'
 import { FantasyPiece } from './FantasyPiece.jsx'
+import { BoardStage } from './BoardStage.jsx'
+import { useBoardWood } from './useBoardWood.js'
 import { BattleTheater, KingFallTheater } from './BattleTheater.jsx'
 import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
 import { planBattle } from '../battle/planBattle.js'
@@ -384,6 +386,7 @@ function Scene({
 }) {
   const legal = useMemo(() => new Set(legalMoves), [legalMoves])
   const hitHeight = getSquareHitHeight(coarsePointer)
+  const textures = useBoardWood()
 
   if (activeCapture && battleMode !== 'off' && !reducedMotion) {
     return (
@@ -403,12 +406,7 @@ function Scene({
   return (
     <>
       <Camera orientation={orientation} />
-      <ambientLight intensity={1.35} />
-      <directionalLight position={[2, 9, 5]} intensity={2.2} />
-      <mesh position-y={-0.22}>
-        <boxGeometry args={[8.6, 0.38, 8.6]} />
-        <meshStandardMaterial color="#291e19" roughness={0.78} />
-      </mesh>
+      <BoardStage textures={textures} orientation={orientation} />
 
       {board.flat().map(({ piece, square }) => {
         const [x, , z] = squareToWorld(square)
@@ -440,19 +438,24 @@ function Scene({
             }}
           >
             <mesh position-y={-0.02}>
-              <boxGeometry args={[0.99, 0.12, 0.99]} />
+              <boxGeometry args={[1, 0.12, 1]} />
               <meshStandardMaterial
-                color={squareHighlightColor({
-                  isSelected,
-                  isLegal,
-                  isLastMove,
-                  isDark,
-                })}
-                roughness={0.7}
-                emissive={isLastMove && !isSelected && !isLegal ? '#6a5418' : '#000000'}
-                emissiveIntensity={isLastMove && !isSelected && !isLegal ? 0.22 : 0}
+                map={isDark ? textures.walnut : textures.maple}
+                roughness={0.36}
+                metalness={0.02}
               />
             </mesh>
+            {(isSelected || isLegal || isLastMove) && (
+              <mesh position-y={0.043} rotation-x={-Math.PI / 2}>
+                <planeGeometry args={[0.985, 0.985]} />
+                <meshBasicMaterial
+                  color={squareHighlightColor({ isSelected, isLegal, isLastMove, isDark })}
+                  transparent
+                  opacity={isSelected ? 0.58 : isLegal ? 0.32 : 0.26}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
             {coarsePointer ? (
               <mesh position-y={hitHeight / 2} visible={false}>
                 <boxGeometry args={[0.99, hitHeight, 0.99]} />
@@ -465,7 +468,13 @@ function Scene({
               </mesh>
             )}
             {piece && !hideCommittedAttacker && !hideQuietMover && (
-              <Piece piece={piece} selected={isSelected} />
+              <>
+                <mesh position={[0.04, 0.046, 0.05]} rotation-x={-Math.PI / 2}>
+                  <planeGeometry args={[0.9, 0.9]} />
+                  <meshBasicMaterial map={textures.shadow} transparent opacity={0.56} depthWrite={false} />
+                </mesh>
+                <Piece piece={piece} selected={isSelected} />
+              </>
             )}
           </group>
         )
@@ -530,7 +539,7 @@ export function ChessBoard3D({
       <Canvas
         aria-label="Interactive 3D chess board"
         camera={{ fov: 42, near: 0.1, far: 100 }}
-        dpr={1}
+        dpr={[1, 1.5]}
         frameloop={animating || !reducedMotion ? 'always' : 'demand'}
       >
         <Scene
