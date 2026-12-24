@@ -32,11 +32,11 @@ const SINK_TIME = 0.6
 const SINK_DEPTH = 0.7
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value))
-const smooth = (value) => {
+export const smooth = (value) => {
   const t = clamp01(value)
   return t * t * (3 - 2 * t)
 }
-const mix = (a, b, t) => a.map((value, index) => value + (b[index] - value) * t)
+export const mix = (a, b, t) => a.map((value, index) => value + (b[index] - value) * t)
 
 /** Yaw that turns a unit (front along −Z at yaw 0) to look from one point to another. */
 export function yawTowards(from, to) {

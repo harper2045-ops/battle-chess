@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | One fight per attacker (12 clips), not per pair |
+| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen so far |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -629,6 +629,31 @@ board colours, and how plain check was animated.
 **Weapons repaired.** Shields and weapons looked speckled because their triangles were
 loose and shrinking the model deleted some, leaving holes. `pack_props.py` now joins them
 first, and takes the full-detail props from the armed units, since the originals are gone.
+
+### Signature fights (started 2026-12-24)
+
+One-off fights for one attacker and one victim, as in 1988. `signatureFor(event)` in
+`src/battle/signatures.js` picks one; every other pair keeps its ordinary fight.
+
+**1. The rook golem eats the queen** (both colours, 6.5 s after the walk; Short is 1.8×).
+The golem swells to 1.25× (else it is no bigger than its dinner), spreads its arms, grabs
+her by the waist, holds her up kicking, tips her upside down, eats her head first in three
+bites and pats its belly. Her staff falls and stays on the square until the golem steps in.
+
+- 1988 fact: the rook picks up the queen and eats her. The swelling, the three bites, the
+  staff and the belly pat are ours.
+- Motions: `scripts/assets/make_signature_moves.py`. Hand-made key poses on Kimodo's
+  skeleton, CPU only, 15 s for all four models. Not Kimodo, because the fists must close at
+  a known place and time. Also, Kimodo's text encoder (Llama 3 8B, about 16 GB) is no
+  longer in the Hugging Face cache, so new prompts need it downloaded again.
+- `QueenMeal.jsx` keeps her waist in the golem's real fists and hides whatever is past its
+  mouth, so nothing needs to be cut from the models.
+- The blow sound plays at each bite.
+- `pack_units.py` now cuts the few faces that joined the golems' wrists to their hips.
+  They pulled a sheet between arm and hip whenever the arms went up, in the slam too.
+
+Next, by what the sources confirm: knight vs knight (the Black Knight who loses his limbs),
+rook vs pawn (smashes his head), king vs bishop (Indiana Jones and the swordsman).
 
 ## Audio pipeline (from the user's local setup)
 

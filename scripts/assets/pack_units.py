@@ -1,4 +1,4 @@
-"""Pack each unit's mesh, skeleton and five moves into one GLB for the game.
+"""Pack each unit's mesh, skeleton and moves into one GLB for the game.
 
 Run with Blender:
     Blender -b -P scripts/assets/pack_units.py [-- w_p,b_r]
@@ -13,13 +13,17 @@ battle scenes can drop or swap them (pack_props.py packs those).
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
+import numpy as np
 
 FINAL = Path.home() / "image-to-3dlab" / "output" / "armies-final"
 GAME = Path(__file__).resolve().parents[2] / "public" / "models" / "armies"
 TEXTURE = 1024
 UNITS = [f"{a}_{r}" for a in "wb" for r in "pnbrqk"]
 MOVES = ["attack", "hit", "death", "walk", "fight"]  # fight: make_fight_clips.py
+# One-off fights (make_signature_moves.py): the rook golem eats the queen.
+EXTRA = {"r": ["eat"], "q": ["struggle"]}
 
 
 def import_glb(path):
@@ -50,16 +54,54 @@ def export_web(path, **extra):
                               export_draco_mesh_compression_level=6, **extra)
 
 
+def cut_webs(body, arm, action):
+    """Delete the faces that fuse the golem's wrists to its hips.
+
+    The generated golems hang their arms against their sides and a few faces join the two,
+    so raising the arms pulled a sheet between them. Real faces grow by a few percent of
+    the body's height at most; these grow by 20-60%."""
+    mesh = next(o for o in body if o.type == "MESH" and o.find_armature() == arm)
+    edges = np.array([e.vertices[:] for e in mesh.data.edges])
+    rest = np.array([v.co[:] for v in mesh.data.vertices])
+    height = np.ptp(rest, axis=0).max()
+
+    def lengths(points):
+        return np.linalg.norm(points[edges[:, 0]] - points[edges[:, 1]], axis=1)
+
+    before, worst = lengths(rest), np.zeros(len(edges))
+    keep = arm.animation_data.action
+    arm.animation_data.action = action
+    if action.slots:
+        arm.animation_data.action_slot = action.slots[0]
+    start, end = (int(v) for v in action.frame_range)
+    for f in range(start, end + 1, 6):
+        bpy.context.scene.frame_set(f)
+        posed = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        worst = np.maximum(worst, (lengths(np.array([v.co[:] for v in posed.vertices])) - before) / height)
+    arm.animation_data.action = keep
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    bm.edges.ensure_lookup_table()
+    faces = {f for i in np.flatnonzero(worst > 0.08) for f in bm.edges[i].link_faces}
+    bmesh.ops.delete(bm, geom=list(faces), context="FACES")
+    bm.to_mesh(mesh.data)
+    bm.free()
+    print("WEB", len(faces), "faces cut", flush=True)
+
+
 def pack(unit):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     body = import_glb(FINAL / f"{unit}_idle.glb")
     arm = next(o for o in body if o.type == "ARMATURE")
     take_action(body, "idle")
-    for move in MOVES:
+    actions = {}
+    for move in MOVES + EXTRA.get(unit.split("_")[1], []):
         objs = import_glb(FINAL / "moves" / f"{unit}_{move}.glb")
-        take_action(objs, move)
+        actions[move] = take_action(objs, move)
         for o in objs:
             bpy.data.objects.remove(o, do_unlink=True)
+    if "eat" in actions:
+        cut_webs(body, arm, actions["eat"])
     bpy.ops.object.select_all(action="DESELECT")
     for o in body:
         o.select_set(True)
