@@ -624,7 +624,7 @@ board colours, and how plain check was animated.
 - Pieces beside a knight's path step aside (`stepAside`).
 - The coloured rings under pieces and over kings and queens are gone, as in the original.
 - The sound plays when the blow lands. Check and game-over sounds wait for the fight.
-- `BattleTheater.jsx` is no longer used. It stays until the user agrees to delete it.
+- The old cutaway code (`BattleTheater.jsx` and its styles) is deleted.
 
 **Weapons repaired.** Shields and weapons looked speckled because their triangles were
 loose and shrinking the model deleted some, leaving holes. `pack_props.py` now joins them
