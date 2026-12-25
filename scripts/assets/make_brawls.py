@@ -239,18 +239,19 @@ VS_KING = {
     K_END: {},
 }
 
+# Metal is used sparingly: at most one clash or tap per fight, then the finishing blow.
 # attacker: keys, victim's keys, extra for the victim, end, distance in squares, sounds.
 # "down" is the victim's own fall. "winner:" and "loser:" are cries, in that piece's voice.
 STORIES = {
-    "p": (PAWN, VS_PAWN, hopping, P_END, 0.78, [(JAB1, "clash"), (JAB2, "clash"), (FOOT, "spear"), (TRIP, "tink"), (TRIP + 0.46, "down"),
+    "p": (PAWN, VS_PAWN, hopping, P_END, 0.78, [(JAB1, "tink"), (FOOT, "spear"), (TRIP + 0.46, "down"),
          (1.85, "loser:laugh"), (FOOT + 0.05, "loser:hurt")]),
-    "n": (KNIGHT, VS_KNIGHT, None, N_END, 0.72, [(CLASH1, "clash"), (CLASH2, "clash"), (LOCK, "clash"), (SLASH, "cut"), (TOPPLE + 0.55, "down"),
+    "n": (KNIGHT, VS_KNIGHT, None, N_END, 0.72, [(LOCK, "clash"), (SLASH, "cut"), (TOPPLE + 0.55, "down"),
          (SLASH - 0.1, "winner:effort"), (TOPPLE, "loser:die")]),
-    "b": (BISHOP, VS_BISHOP, None, B_END, 0.66, [(BLOCK, "clash"), (BONK, "bonk"), (POKE + 0.55, "down"),
+    "b": (BISHOP, VS_BISHOP, None, B_END, 0.66, [(BONK, "bonk"), (POKE + 0.55, "down"),
          (BONK + 0.08, "loser:hurt"), (3.2, "winner:bless")]),
-    "r": (ROOK, VS_ROOK, None, R_END, 0.66, [(HIT1, "tink"), (HIT2, "tink"), (SLAP, "stone"), (DROP + 0.44, "down"),
+    "r": (ROOK, VS_ROOK, None, R_END, 0.66, [(HIT1, "tink"), (SLAP, "stone"), (DROP + 0.44, "down"),
          (1.9, "winner:scold"), (SLAP + 0.05, "loser:hurt")]),
-    "k": (KING, VS_KING, None, K_END, 0.72, [(PARRY1, "clash"), (PARRY2, "clash"), (PARRY3, "clash"), (KICK, "mace"), (LAND, "down"),
+    "k": (KING, VS_KING, None, K_END, 0.72, [(PARRY3, "clash"), (KICK, "drop"), (LAND, "down"),
          (1.2, "winner:yawn"), (KICK + 0.05, "loser:hurt")]),
 }
 # Pairs with a fight of their own in make_signature_moves.py, and kings, who never meet.

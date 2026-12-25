@@ -18,8 +18,9 @@ export const BLOW_SOUND = Object.freeze({
   p: 'spear', n: 'sword', b: 'mace', r: 'stone', q: 'spell', k: 'greatsword',
 })
 
+/** A soft thud, not clattering armour: the user found the fights too full of metal. */
 export const FALL_SOUND = Object.freeze({
-  p: 'fall', n: 'fall', b: 'fall', r: 'rubble', q: 'drop', k: 'fall',
+  p: 'drop', n: 'drop', b: 'drop', r: 'rubble', q: 'drop', k: 'drop',
 })
 
 /** Sorted by when each recording must start. `cues` are { at, sound }, `at` being the impact. */

@@ -752,6 +752,9 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
   the graphics chip: 18 sounds, four takes each, about 20 minutes.
   `scripts/assets/make_sounds.py` makes the takes; `pick_sounds.py` picks, trims and
   levels them. `CHOSEN` in that file overrules its pick.
+- Little metal (user, 2026-12-24: "too many clanking sounds"): at most one quiet clash or tap per fight
+  before the finishing blow, and bodies land with a soft thud. `fall.mp3` (clattering armour) is
+  no longer used.
 - Delivered as `.mp3` in `public/audio/battle/` (changed from `.ogg`, which older Safari
   can't play). `src/battle/battleSounds.js` says which sound goes with which piece; each
   fight plan lists its `cues`, and a sound starts early by its own run-up so the impact

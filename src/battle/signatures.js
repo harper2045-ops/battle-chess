@@ -151,9 +151,9 @@ export function planDuel(event, { mode = 'full', path }) {
     cutsAt: cuts.map(at),
     path: { step: path.step, offsets: [...path.offsets] },
     cues: [
-      ...clashes.map((clash) => ({ at: at(clash), sound: 'clash' })),
+      { at: at(clashes[0]), sound: 'clash' },
       ...cuts.map((cut) => ({ at: at(cut), sound: 'cut' })),
-      { at: at(shove), sound: 'fall' },
+      { at: at(shove), sound: 'drop' },
     ],
     sinkAt,
     settleAt,
@@ -226,7 +226,7 @@ export function planSmash(event, { mode = 'full', reach }) {
     bonkAt: at(bonk),
     slamAt: at(slam),
     cues: [
-      ...pokes.map((poke) => ({ at: at(poke), sound: 'tink' })),
+      { at: at(pokes[0]), sound: 'tink' },
       { at: at(bonk), sound: 'bonk' },
       { at: at(slam), sound: 'slam' },
     ],
@@ -290,7 +290,7 @@ export function planShooting(event, { mode = 'full' } = {}) {
     cues: [
       { at: at(FLOURISH), sound: 'whoosh' },
       { at: at(shot), sound: 'shot' },
-      { at: at(BISHOP_DOWN), sound: 'fall' },
+      { at: at(BISHOP_DOWN), sound: 'drop' },
     ],
     sinkAt,
     settleAt,

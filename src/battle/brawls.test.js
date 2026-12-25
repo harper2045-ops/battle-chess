@@ -94,6 +94,13 @@ describe('brawls', () => {
     expect(sounds).toContain('q_hurt')
   })
 
+  it('goes easy on the clanking', () => {
+    for (const type of 'pnbrk') {
+      const metal = planBrawl(capture(type)).cues.filter(({ sound }) => ['clash', 'tink'].includes(sound))
+      expect(metal.length, type).toBeLessThanOrEqual(1)
+    }
+  })
+
   it('keeps it to two cries a fight', () => {
     for (const type of 'pnbrk') {
       const cries = planBrawl(capture(type)).cues.filter(({ sound }) => BATTLE_VOICES.includes(sound))

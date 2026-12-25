@@ -21,7 +21,7 @@ SHAPE = {
     "spear": (0.9, 0.06, 0.8, False), "sword": (1.1, 0.12, 0.9, False), "mace": (1.0, 0.1, 0.9, False),
     "spell": (1.9, 0.6, 0.8, True), "stone": (1.1, 0.1, 1.0, False), "greatsword": (1.2, 0.15, 1.0, False),
     "fall": (1.4, 0.12, 0.7, True), "rubble": (1.8, 0.15, 0.8, True), "drop": (0.9, 0.08, 0.7, False),
-    "clash": (1.3, 0.05, 0.8, False), "cut": (0.8, 0.2, 0.9, False), "tink": (0.6, 0.03, 0.4, False),
+    "clash": (0.6, 0.05, 0.4, False), "cut": (0.8, 0.2, 0.9, False), "tink": (0.6, 0.03, 0.4, False),
     "bonk": (1.2, 0.05, 0.9, False), "slam": (1.6, 0.1, 1.0, False), "crunch": (0.8, 0.08, 0.8, True),
     "burp": (2.2, 0, 0.8, True), "whoosh": (2.3, 0, 0.45, True), "shot": (1.6, 0.03, 1.0, False),
 }
