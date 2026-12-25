@@ -5,8 +5,8 @@ import timing from './signatureTiming.json'
 /**
  * One-off fights for one attacker and one victim, as in the 1988 game. So far: the rook
  * golem picks up the queen and eats her, or smashes a pawn's head, and one knight takes another
- * apart, limb by limb, the king shoots the bishop, the bishop knights a knight, and the queen
- * putts the golem off the board.
+ * apart, limb by limb, the king shoots the bishop, the bishop knights a knight, the queen
+ * putts the golem off the board, and the pawn's shield turns the queen to stone.
  * Same idea as planBattle: a timetable, and a pose for any moment of it. Pure maths, no WebGL.
  */
 
@@ -17,6 +17,7 @@ export function signatureFor(event) {
   if (event.attacker.type === 'k' && event.defender.type === 'b') return 'shoot'
   if (event.attacker.type === 'b' && event.defender.type === 'n') return 'dub'
   if (event.attacker.type === 'q' && event.defender.type === 'r') return 'putt'
+  if (event.attacker.type === 'p' && event.defender.type === 'q') return 'mirror'
   return null
 }
 
@@ -547,6 +548,115 @@ export function puttPose(plan, elapsed) {
       ),
       spin: flown * FLIGHT_TURNS * 2 * Math.PI,
       visible: elapsed < plan.landsAt,
+    },
+  }
+}
+
+/** From the light first gathering at her staff to the spell being fired. */
+const RISE_TIME = 0.75
+/** How much further back the pawn stands until he creeps up to poke her, in squares. */
+export const WARY = 0.34
+/** Seconds the statue rocks after the poke, and how far (radians). */
+const ROCK_TIME = 0.9
+const ROCK_ANGLE = 0.06
+
+/**
+ * The queen's spell bounces off the pawn's shield and turns her to stone. He pokes the statue
+ * and it falls to bits.
+ *
+ * @param options.reach from the pawn's middle to hers when his spear touches her, in squares
+ */
+export function planMirror(event, { mode = 'full', reach }) {
+  if (!Number.isFinite(reach) || reach <= 0) throw new Error('Missing positive reach')
+  const walkSpeed = battleSpeed(mode)
+  const speed = walkSpeed * PACE
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  const march = Math.max(0, distance - reach - WARY)
+  const startAt = Math.max(TURN_TIME / speed, march / (MARCH_SPEED * walkSpeed))
+  const at = (seconds) => startAt + seconds / speed
+  const { cast, bounce, struck, creep, nudge, crumble, duration } = timing.mirror
+  const settleAt = at(duration)
+  return {
+    speed,
+    walkSpeed,
+    from,
+    target,
+    to: squareToWorld(event.to),
+    wait: mix(from, target, march / distance),
+    stand: mix(from, target, Math.max(0, distance - reach) / distance),
+    startAt,
+    creepAt: creep.map(at),
+    chargeAt: at(cast - RISE_TIME),
+    castAt: at(cast),
+    bounceAt: at(bounce),
+    struckAt: at(struck),
+    nudgeAt: at(nudge),
+    crumbleAt: at(crumble),
+    cues: [
+      { at: at(0.55), sound: 'q_laugh' },
+      { at: at(bounce), sound: 'whoosh' },
+      { at: at(struck), sound: 'spell' },
+      { at: at(struck + 0.1), sound: 'q_hurt' },
+      { at: at(nudge), sound: 'tink' },
+      { at: at(crumble), sound: 'rubble' },
+      { at: at(crumble + 1.3), sound: 'p_laugh' },
+    ],
+    settleAt,
+    duration: settleAt + 0.8 / speed,
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
+    },
+  }
+}
+
+/**
+ * Pawn: action, position, yaw. Spells (shares for spell.js): hers to his shield, then the same
+ * light back to her. Queen: action, yaw, `stone` (0 to 1, from her feet up), `rock` (radians),
+ * `broken`, and `gone` (0 to 1: the rubble sinking away).
+ */
+export function mirrorPose(plan, elapsed) {
+  const share = (start, end) => Math.min(1, Math.max(0, (elapsed - start) / (end - start)))
+  const forward = yawTowards(plan.from, plan.target)
+  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+  const playing = elapsed >= plan.startAt
+  const attacker = {
+    action: playing ? 'mirror' : 'walk',
+    position: playing
+      ? mix(plan.wait, plan.stand, smooth(share(...plan.creepAt)))
+      : mix(plan.from, plan.wait, elapsed / plan.startAt),
+    yaw: mixYaw(plan.homeYaw.attacker, forward, elapsed / 0.2),
+  }
+  if (settle > 0) {
+    attacker.action = settle < 0.85 ? 'walk' : 'idle'
+    attacker.position = mix(plan.stand, plan.to, smooth(settle))
+    attacker.yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
+  }
+  const flash = 0.35 / plan.speed
+  const rocking = share(plan.nudgeAt, plan.nudgeAt + ROCK_TIME / plan.speed)
+  return {
+    attacker,
+    spells: [
+      {
+        charge: share(plan.chargeAt, plan.castAt),
+        flight: share(plan.castAt, plan.bounceAt),
+        burst: share(plan.bounceAt, plan.bounceAt + flash),
+      },
+      {
+        charge: elapsed >= plan.bounceAt ? 1 : 0,
+        flight: share(plan.bounceAt, plan.struckAt),
+        burst: share(plan.struckAt, plan.struckAt + FADE_TIME / plan.speed),
+      },
+    ],
+    defender: {
+      action: playing ? 'petrify' : 'idle',
+      yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.startAt)),
+      stone: share(plan.struckAt + 0.1 / plan.speed, plan.struckAt + 0.9 / plan.speed),
+      rock: ROCK_ANGLE * (1 - rocking) * Math.sin(rocking * 6 * Math.PI),
+      broken: elapsed >= plan.crumbleAt,
+      gone: smooth(share(plan.settleAt - 0.4 / plan.speed, plan.settleAt + 0.3 / plan.speed)),
     },
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, GOLEM_SIZES, PUTT_DISTANCE, duelPose, knightingPose, mealPose, planDuel, planKnighting, planMeal, planPutt, planShooting, planSmash, puttPose, shootingPose, signatureFor, smashPose } from './signatures.js'
+import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, GOLEM_SIZES, PUTT_DISTANCE, WARY, duelPose, knightingPose, mealPose, mirrorPose, planDuel, planKnighting, planMeal, planMirror, planPutt, planShooting, planSmash, puttPose, shootingPose, signatureFor, smashPose } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -19,7 +19,7 @@ describe('signature fights', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub', qr: 'putt' }[a + d] ?? null)
+        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub', qr: 'putt', pq: 'mirror' }[a + d] ?? null)
       }
     }
   })
@@ -250,5 +250,53 @@ describe('the queen putts the golem off the board', () => {
     }
     expect(planPutt(event, { mode: 'short', ball }).duration).toBeLessThan(plan.duration / 1.5)
     expect(() => planPutt(event, {})).toThrow('Missing ball position')
+  })
+})
+
+describe("the pawn's shield turns the queen to stone", () => {
+  const capture = (from, to, color, promotion = null) => ({
+    ...meal(from, to, color), attacker: { type: 'p', color }, promotion,
+  })
+
+  it('has its moments in order', () => {
+    const { cast, bounce, struck, creep, nudge, crumble, duration } = timing.mirror
+    const moments = [0, cast, bounce, struck, ...creep, nudge, crumble, duration]
+    expect([...moments].sort((x, y) => x - y)).toEqual(moments)
+  })
+
+  it.each([['e4', 'd5', 'w'], ['e5', 'f4', 'b'], ['c7', 'd8', 'w']])('spell, stone, poke, rubble: %s to %s', (from, to, color) => {
+    const plan = planMirror(capture(from, to, color), { reach: REACH })
+    const start = mirrorPose(plan, 0)
+    expect(flat(start.attacker.position, squareToWorld(from))).toBeCloseTo(0)
+    expect(start).toMatchObject({
+      attacker: { action: 'walk' },
+      spells: [{ charge: 0 }, { charge: 0 }],
+      defender: { action: 'idle', stone: 0, rock: 0, broken: false, gone: 0 },
+    })
+    const bounce = mirrorPose(plan, plan.bounceAt)
+    expect(flat(bounce.attacker.position, squareToWorld(to))).toBeCloseTo(REACH + WARY)
+    expect(bounce.spells[0].flight).toBe(1)
+    expect(bounce.spells[1]).toMatchObject({ charge: 1, flight: 0, burst: 0 })
+    expect(mirrorPose(plan, plan.struckAt).defender.stone).toBe(0)
+    const nudge = mirrorPose(plan, plan.nudgeAt)
+    expect(flat(nudge.attacker.position, squareToWorld(to))).toBeCloseTo(REACH)
+    expect(nudge.defender).toMatchObject({ stone: 1, broken: false })
+    expect(mirrorPose(plan, plan.crumbleAt).defender.broken).toBe(true)
+    const end = mirrorPose(plan, plan.duration)
+    expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
+    expect(end.defender.gone).toBe(1)
+  })
+
+  it('never jumps, and is quicker in short mode', () => {
+    const event = capture('e4', 'd5', 'w')
+    const plan = planMirror(event, { reach: REACH })
+    let last = mirrorPose(plan, 0)
+    for (let t = 1 / 60; t <= plan.duration; t += 1 / 60) {
+      const next = mirrorPose(plan, t)
+      expect(flat(next.attacker.position, last.attacker.position)).toBeLessThan(0.08)
+      expect(Math.abs(next.defender.rock - last.defender.rock)).toBeLessThan(0.03)
+      last = next
+    }
+    expect(planMirror(event, { mode: 'short', reach: REACH }).duration).toBeLessThan(plan.duration / 1.5)
   })
 })

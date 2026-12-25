@@ -606,7 +606,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop, and our own bishop knights knight and queen putts rook |
+| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop, and our own bishop knights knight, queen putts rook and pawn turns queen to stone |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -732,6 +732,23 @@ to see where he lands.
   angle, or her back would hide the little golem from the player.
 - Sounds are existing ones: a grumble, two spells, a laugh, one bonk and distant rubble. No metal.
 
+**7. The pawn turns the queen to stone** (pawn takes queen, both colours, about 12 s; Fast is
+1.8×; added 2026-12-25). He shakes his spear at her; she laughs behind her hand and casts. He
+cowers behind his shield, the spell bounces off it, and she turns to stone from her feet up. He
+peeks, creeps closer and gives her one careful poke. She rocks, and falls to bits. He jumps, then
+cheers.
+
+- Entirely our joke. No blood.
+- She breaks up on her own square rather than toppling over, which would put her through the
+  piece behind her.
+- Motions: `mirror` and `petrify` in `make_signature_moves.py`, on one shared clock.
+  `StoneQueen.jsx` measures how far his spear reaches and stands him there for the poke.
+- `src/components/stone.js` makes the stone (her own colours turned grey below a rising line) and
+  the rubble (what she looks like at that moment, cut into 18 lumps). Cutting her up costs one
+  frame of about 0.05-0.07 s, just as she breaks.
+- A pawn that promotes by taking the queen plays it too, then becomes the new piece.
+- Sounds are existing ones: a laugh, a whoosh, the spell, a gasp, one quiet tap, rubble and a chuckle.
+
 ### The queen's spell (2026-12-24)
 
 - She stops 0.95 of a square away (was 0.6) and casts: light gathers at the staff's crystal
@@ -787,7 +804,7 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
   chuckles and sighs, plus the bishop's blessing, the golem's grumble and the king's yawn. Two per
   fight, one joke and one reaction, well under the blows (the user found a first version with
   shouts and death screams too much). Every piece has its own voice, shared by both armies. Only the everyday
-  fights, the knighting and the putt use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
+  fights, the knighting, the putt and the stone queen use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
   levels them. Cues are written as `winner:hurt` / `loser:die` in `make_brawls.py`.
 - **SFX: Stable Audio 3 medium** (`~/stable-audio-3/src/.venv`), run on the processor, not
   the graphics chip: 18 sounds, four takes each, about 20 minutes.

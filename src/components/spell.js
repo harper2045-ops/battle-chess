@@ -82,7 +82,7 @@ export function staffDirection(ahead, thrust) {
   return new Vector3(ahead.x * Math.sin(tilt), Math.cos(tilt), ahead.z * Math.sin(tilt))
 }
 
-function glowTexture() {
+export function glowTexture() {
   const canvas = document.createElement('canvas')
   canvas.width = 64
   canvas.height = 64
