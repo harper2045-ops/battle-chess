@@ -730,6 +730,14 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
   of travel, on top of the game's. The white queen's also drifted 2 squares sideways.
   `pack_units.py` now takes that travel out, and a fight never steps back.
 
+### When something can't load (2026-12-25)
+
+- **Computer opponent:** if Stockfish can't load, crashes, or says nothing for a minute, a small card
+  offers Try again and Menu, instead of a board that waits for ever. A missing data file
+  makes Stockfish go silent rather than report an error, so the game checks for that file itself.
+- **Piece models:** a piece whose model or props can't load stands as a plain chess piece, and the
+  game goes on. Its fights are skipped. Reloading the page tries again.
+
 ## Audio pipeline (from the user's local setup)
 
 - **Music: Stable Audio 3 medium**, on the processor (changed from YuE2-3B in ComfyUI, which
