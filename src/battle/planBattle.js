@@ -21,8 +21,13 @@ export const STRIKE_DISTANCE = Object.freeze({
   k: 0.65, // greatsword
 })
 
-/** How much faster a Short battle runs. */
-export const SHORT_SPEED = 1.8
+/** How fast each battle setting plays: Normal, Fast and Fastest in the menu. */
+export const BATTLE_SPEED = Object.freeze({ full: 1, short: 1.8, fastest: 3 })
+
+export function battleSpeed(mode) {
+  if (!Object.hasOwn(BATTLE_SPEED, mode)) throw new Error(`Unknown battle mode: ${mode}`)
+  return BATTLE_SPEED[mode]
+}
 /** Squares per second on the way to the fight and onto the won square. */
 export const MARCH_SPEED = 1.7
 /** The blow always gets at least this much of its clip, so the wind-up shows. */
@@ -85,13 +90,12 @@ function positive(value, name) {
  *   in the death clip the body reaches the floor
  */
 export function planBattle(event, { mode = 'full', fight, path: walked, reactions }) {
-  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
   positive(fight?.duration, 'fight')
   positive(fight?.hit, 'fight hit')
   if (fight.hit >= fight.duration) throw new Error('The blow must land inside the fight clip')
 
   const path = steady(walked, fight.hit)
-  const speed = mode === 'full' ? 1 : SHORT_SPEED
+  const speed = battleSpeed(mode)
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)
   const distance = Math.hypot(target[0] - from[0], target[2] - from[2])

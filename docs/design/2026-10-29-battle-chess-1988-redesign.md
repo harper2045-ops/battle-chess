@@ -621,6 +621,8 @@ board colours, and how plain check was animated.
   The winner then steps onto the square. En passant works the same way.
 - Double-click, Space or Esc skips. Not a single click, and no click in the first second:
   double-clicking the target square used to skip the fight it had just started. Full / Short / Off and reduced motion work as before.
+- Battle speeds in the menu (asked for by the user, 2026-12-24): Normal (1×), Fast (1.8×, was called
+  Short), Fastest (3×) and Off. Full and Short were renamed because nobody could tell that Short was a speed.
 - Checkmate is shown as one extra fight (`getMateEvent`). chess.js never sees it.
 - Pieces beside a knight's path step aside (`stepAside`).
 - The coloured rings under pieces and over kings and queens are gone, as in the original.

@@ -1,5 +1,5 @@
 import { squareToWorld } from './captureAnimation.js'
-import { MARCH_SPEED, SHORT_SPEED, mix, mixYaw, smooth, travelAt, yawTowards } from './planBattle.js'
+import { MARCH_SPEED, battleSpeed, mix, mixYaw, smooth, travelAt, yawTowards } from './planBattle.js'
 import timing from './signatureTiming.json'
 
 /**
@@ -37,9 +37,8 @@ const BURP_AFTER = 0.7
  *   squares at full growth
  */
 export function planMeal(event, { mode = 'full', reach }) {
-  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
   if (!Number.isFinite(reach) || reach <= 0) throw new Error('Missing positive reach')
-  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const walkSpeed = battleSpeed(mode)
   const speed = walkSpeed * PACE
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)
@@ -130,8 +129,7 @@ const SINK_TIME = 0.6
 
 /** @param options.path how far the winner's clip carries him forward (see planBattle) */
 export function planDuel(event, { mode = 'full', path }) {
-  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
-  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const walkSpeed = battleSpeed(mode)
   const speed = walkSpeed * PACE
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)
@@ -206,9 +204,8 @@ const SLAM_TIME = 0.08
 
 /** @param options.reach how far ahead the golem's fist lands, in squares at full growth */
 export function planSmash(event, { mode = 'full', reach }) {
-  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
   if (!Number.isFinite(reach) || reach <= 0) throw new Error('Missing positive reach')
-  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const walkSpeed = battleSpeed(mode)
   const speed = walkSpeed * PACE
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)
@@ -269,8 +266,7 @@ const BISHOP_DOWN = 6.4
 
 /** The king fires from his own square; he only walks once the bishop is down. */
 export function planShooting(event, { mode = 'full' } = {}) {
-  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
-  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const walkSpeed = battleSpeed(mode)
   const speed = walkSpeed * PACE
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)

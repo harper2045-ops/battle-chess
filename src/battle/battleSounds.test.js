@@ -23,7 +23,7 @@ describe('battle sounds', () => {
     for (const name of BATTLE_SOUNDS) expect(existsSync(`public/audio/battle/${name}.mp3`), name).toBe(true)
   })
 
-  it.each(['full', 'short'])('gives every fight known sounds that fall inside it (%s)', (mode) => {
+  it.each(['full', 'short', 'fastest'])('gives every fight known sounds that fall inside it (%s)', (mode) => {
     const plans = [
       planBattle(event('q', 'r'), { mode, fight: { duration: 3, hit: 2 }, path, reactions: { hit: 1, death: 2 } }),
       planMeal(event('r', 'q'), { mode, reach: 0.5 }),

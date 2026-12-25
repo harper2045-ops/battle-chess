@@ -27,6 +27,12 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings([])).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('keeps every battle speed', () => {
+    for (const battles of ['full', 'short', 'fastest', 'off']) {
+      expect(normalizeSettings({ battles }).battles).toBe(battles)
+    }
+  })
+
   it('keeps known values and replaces unknowns', () => {
     expect(
       normalizeSettings({

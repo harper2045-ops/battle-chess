@@ -88,7 +88,8 @@ describe('brawls', () => {
     }
   })
 
-  it('runs faster in Short', () => {
+  it('runs faster in Fast and Fastest', () => {
+    expect(planBrawl(capture('r'), { mode: 'fastest' }).duration).toBeLessThan(planBrawl(capture('r')).duration / 2.9)
     expect(planBrawl(capture('r'), { mode: 'short' }).duration).toBeLessThan(planBrawl(capture('r')).duration / 1.7)
   })
 })

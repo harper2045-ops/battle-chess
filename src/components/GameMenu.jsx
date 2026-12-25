@@ -8,7 +8,7 @@ const IDLE_MS = 2500
 const MODES = [['human', 'Human vs Human'], ['bot', 'Human vs Bot']]
 const COLORS = [['w', 'White'], ['b', 'Black']]
 const DIFFICULTIES = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]
-const BATTLES = [['full', 'Full'], ['short', 'Short'], ['off', 'Off']]
+const BATTLES = [['full', 'Normal'], ['short', 'Fast'], ['fastest', 'Fastest'], ['off', 'Off']]
 const ON_OFF = [[true, 'On'], [false, 'Off']]
 
 /** The one control on the play screen. It fades while nobody touches anything. */

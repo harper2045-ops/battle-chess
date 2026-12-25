@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   battles: 'full',
 })
 
-export const SETTINGS_BATTLES = Object.freeze(['full', 'short', 'off'])
+export const SETTINGS_BATTLES = Object.freeze(['full', 'short', 'fastest', 'off'])
 
 export const SETTINGS_MODES = Object.freeze(['human', 'bot'])
 export const SETTINGS_DIFFICULTIES = Object.freeze([

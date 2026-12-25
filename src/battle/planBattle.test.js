@@ -47,7 +47,7 @@ describe('fight on the board', () => {
     { from: 'e5', to: 'd6', defenderSquare: 'd5' },
   ]
 
-  it.each(['full', 'short'])('goes from square to blow to square in %s mode', (mode) => {
+  it.each(['full', 'short', 'fastest'])('goes from square to blow to square in %s mode', (mode) => {
     for (const type of TYPES) {
       for (const move of moves) {
         const event = capture(type, move)
@@ -126,7 +126,8 @@ describe('fight on the board', () => {
     }
   })
 
-  it('runs faster in short mode', () => {
+  it('runs faster in the Fast and Fastest modes', () => {
+    expect(plan(capture('q'), 'fastest').duration).toBeCloseTo(plan(capture('q')).duration / 3)
     expect(plan(capture('q'), 'short').duration).toBeLessThan(plan(capture('q')).duration / 1.5)
   })
 

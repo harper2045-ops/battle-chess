@@ -1,7 +1,7 @@
 import { FALL_SOUND } from './battleSounds.js'
 import timing from './brawlTiming.json'
 import { squareToWorld } from './captureAnimation.js'
-import { MARCH_SPEED, SHORT_SPEED, mix, mixYaw, smooth, yawTowards } from './planBattle.js'
+import { MARCH_SPEED, battleSpeed, mix, mixYaw, smooth, yawTowards } from './planBattle.js'
 
 /**
  * The everyday fights: a short story per attacker (scripts/assets/make_brawls.py), acted out
@@ -20,10 +20,9 @@ export function hasBrawl(event) {
 }
 
 export function planBrawl(event, { mode = 'full' } = {}) {
-  if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
   const story = timing[event.attacker.type]
   if (!story) throw new Error(`No brawl for ${event.attacker.type}`)
-  const walkSpeed = mode === 'full' ? 1 : SHORT_SPEED
+  const walkSpeed = battleSpeed(mode)
   const speed = walkSpeed * PACE
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)
