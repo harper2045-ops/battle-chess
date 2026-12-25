@@ -14,6 +14,7 @@ import { Brawl } from './Brawl.jsx'
 import { FightGuard } from './FightGuard.jsx'
 import { Fighter } from './Fighter.jsx'
 import { KnightDuel } from './KnightDuel.jsx'
+import { Knighting } from './Knighting.jsx'
 import { PawnSmash } from './PawnSmash.jsx'
 import { QueenMeal } from './QueenMeal.jsx'
 import { palm } from './bodyParts.js'
@@ -120,7 +121,7 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
   )
 }
 
-const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash, shoot: BishopShot }
+const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash, shoot: BishopShot, dub: Knighting }
 
 /**
  * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight or a

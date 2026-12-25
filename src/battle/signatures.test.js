@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { DUEL_DISTANCE, GOLEM_GROWTH, duelPose, mealPose, planDuel, planMeal, planShooting, planSmash, shootingPose, signatureFor, smashPose } from './signatures.js'
+import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, duelPose, knightingPose, mealPose, planDuel, planKnighting, planMeal, planShooting, planSmash, shootingPose, signatureFor, smashPose } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -19,7 +19,7 @@ describe('signature fights', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot' }[a + d] ?? null)
+        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub' }[a + d] ?? null)
       }
     }
   })
@@ -150,5 +150,47 @@ describe('the king shoots the bishop', () => {
     expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
     expect(end).toMatchObject({ attacker: { armed: false }, defender: { sunk: 1 } })
     expect(planShooting(event, { mode: 'short' }).duration).toBeLessThan(plan.duration / 1.5)
+  })
+})
+
+describe('the bishop knights the knight', () => {
+  const dub = (from, to, color) => ({
+    ...meal(from, to, color),
+    attacker: { type: 'b', color },
+    defender: { type: 'n', color: color === 'w' ? 'b' : 'w' },
+  })
+
+  it.each([['b2', 'f6', 'w'], ['e4', 'd5', 'b']])('three blows, each deeper: %s takes %s', (from, to, color) => {
+    const plan = planKnighting(dub(from, to, color))
+    expect(knightingPose(plan, 0)).toMatchObject({
+      attacker: { action: 'walk' }, defender: { action: 'idle', driven: 0, visible: true, gone: 0 },
+    })
+    expect(flat(knightingPose(plan, 0).attacker.position, squareToWorld(from))).toBeCloseTo(0)
+    plan.blowsAt.forEach((blow, index) => {
+      const pose = knightingPose(plan, blow)
+      expect(pose).toMatchObject({ attacker: { action: 'dub' }, defender: { action: 'kneel', visible: true } })
+      expect(pose.defender.driven).toBeCloseTo(DRIVEN[index])
+      expect(flat(pose.attacker.position, squareToWorld(to))).toBeCloseTo(DUB_DISTANCE)
+    })
+    const end = knightingPose(plan, plan.duration)
+    expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
+    expect(end.defender).toMatchObject({ visible: false, gone: 1 })
+  })
+
+  it('never jumps, and is quicker in short mode', () => {
+    const event = dub('b2', 'f6', 'w')
+    const plan = planKnighting(event)
+    let last = knightingPose(plan, 0)
+    for (let t = 1 / 60; t <= plan.duration; t += 1 / 60) {
+      const next = knightingPose(plan, t)
+      expect(flat(next.attacker.position, last.attacker.position)).toBeLessThan(0.08)
+      last = next
+    }
+    expect(planKnighting(event, { mode: 'short' }).duration).toBeLessThan(plan.duration / 1.5)
+  })
+
+  it('sounds every blow, with only one tap of metal before them', () => {
+    const sounds = planKnighting(dub('b2', 'f6', 'w')).cues.map(({ sound }) => sound)
+    expect(sounds).toEqual(['b_bless', 'tink', 'bonk', 'n_hurt', 'bonk', 'slam'])
   })
 })

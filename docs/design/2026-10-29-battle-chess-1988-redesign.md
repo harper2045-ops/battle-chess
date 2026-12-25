@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop |
+| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop, and our own bishop knights knight |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -697,7 +697,20 @@ looks down at himself and topples; the king blows the smoke off the muzzle.
 - `pistol.js` builds the pistol, flash and smoke from simple shapes, so there is no new
   model. The gunshot is one of the battle recordings.
 
-These four are all the one-off fights the sources describe. Any more would be our own jokes.
+These four are all the one-off fights the sources describe. Any more are our own jokes.
+
+**5. The bishop knights the knight** (bishop takes knight, both colours, about 12.5 s after the
+walk; Fast is 1.8×; added 2026-12-25). The knight charges, the bishop holds up a hand and waves him
+down on one knee, blesses him and taps both shoulders with his mace. The knight beams and bows
+his head. The bishop looks left and right, then hammers him into the board like a tent peg in
+three blows, blesses the spot and walks onto it.
+
+- Entirely our joke; no source describes the 1988 one. No blood.
+- Motions: `dub` and `kneel` in `make_signature_moves.py`, on one shared clock.
+- `Knighting.jsx` lowers him into the board a step per blow (`DRIVEN`), and the mace follows his
+  helmet down. Sword and shield are thrown clear with `flyingLimb.js`.
+- Sounds are existing ones: one quiet tap, two bonks and a slam, plus the bishop's blessing and one
+  grunt. It is the first signature fight with voices.
 
 ### The queen's spell (2026-12-24)
 
@@ -754,7 +767,7 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
   chuckles and sighs, plus the bishop's blessing, the golem's grumble and the king's yawn. Two per
   fight, one joke and one reaction, well under the blows (the user found a first version with
   shouts and death screams too much). Every piece has its own voice, shared by both armies. Only the everyday
-  fights use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
+  fights and the knighting use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
   levels them. Cues are written as `winner:hurt` / `loser:die` in `make_brawls.py`.
 - **SFX: Stable Audio 3 medium** (`~/stable-audio-3/src/.venv`), run on the processor, not
   the graphics chip: 18 sounds, four takes each, about 20 minutes.
