@@ -7,6 +7,12 @@ Interplay's 1988 *Battle Chess*. Two medieval fantasy armies walk across a
 wooden 3D board, and when one piece takes another they fight it out right there
 on the squares. Play a friend at the same computer, or the computer itself.
 
+![The full board at the start of a game: the ivory army in front, the dark steel army at the back](./docs/images/board.jpg)
+
+| The rook eats the queen | A knight takes another apart | The queen casts a spell |
+|---|---|---|
+| ![A stone golem holds the enemy queen in the air](./docs/images/rook-eats-queen.jpg) | ![Two knights duel; one has already lost his shield arm and sword arm](./docs/images/knight-duel.jpg) | ![A queen strikes a pawn with a bright bolt from her staff](./docs/images/queen-spell.jpg) |
+
 ## Features
 
 - **Full-screen board** in maple and walnut, seen from one fixed angle. The only
