@@ -408,8 +408,8 @@ The user chose weapons before compression. Loadout (decided here; flag if wrong)
   side from Ivory's (the user saw both armies facing the back of the board; the
   feet-based "forward" check had said both face +Z), so `MODEL_TURN` (a half-turn in
   `units.js`) is applied under the board's yaw, leaving idle, move and capture yaw as
-  they were. The Ivory Kingdom files stay in `public/models/` but are no longer
-  loaded.
+  they were. The Ivory Kingdom files stayed in `public/models/`, unused, until they
+  and the older Quaternius models were deleted on 2026-12-25 (they are in the git history).
 - **Checked:** in the browser, all five clips load for each unit and props land on
   their hands at the planned sizes; no console errors; 132 tests, lint and build pass.
   The user then played a capture in their own browser and confirmed it looks and runs

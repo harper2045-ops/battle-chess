@@ -20,8 +20,8 @@ export const CREDITS_SECTIONS = [
   },
   {
     id: 'kings-gambit',
-    heading: 'King’s Gambit — Ivory Kingdom 3D pieces',
-    body: 'The animated fantasy pieces come from King’s Gambit (medieval 3D chess) by ainan9274. Earlier builds loaded the Ivory Kingdom army (king, queen, mage, knight, guardian, footman) under an MIT license; the files stay in the project for reference.',
+    heading: 'King’s Gambit — piece sizing',
+    body: 'The way pieces are sized and centred on the board follows King’s Gambit (medieval 3D chess) by ainan9274. Earlier builds also used its Ivory Kingdom models.',
     links: [
       {
         label: 'ainan9274/rork-medieval-3d-chess',
@@ -29,13 +29,6 @@ export const CREDITS_SECTIONS = [
       },
     ],
     license: 'MIT',
-  },
-  {
-    id: 'quaternius',
-    heading: 'Previously used — Quaternius RPG Character Pack',
-    body: 'Earlier builds used the CC0 Quaternius RPG Character Pack. Those files may still be present for reference; the live board uses the generated armies.',
-    links: [],
-    license: 'CC0',
   },
 ]
 

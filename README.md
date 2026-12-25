@@ -94,7 +94,7 @@ are in `public/`.
 ## Credits and licences
 
 The armies, sounds and music were generated for this game. See
-[`CREDITS.md`](./CREDITS.md) for the tools and earlier artwork.
+[`CREDITS.md`](./CREDITS.md) for the tools behind them.
 
 The black army and all the weapons were made with Tencent Hunyuan3D 2.1. Its
 community licence does not cover the European Union, the United Kingdom or South
