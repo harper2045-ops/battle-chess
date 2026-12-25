@@ -548,7 +548,7 @@ unit like any Kimodo move.
   - Checked in the game: black queen ×d5, the white pawn doubles over, then is knocked
     backward, away from the queen.
 - Not done: Short battles play the defender's clips at normal speed, so some deaths are
-  still falling at the fade; the queen's spell has no visual effect yet.
+  still falling at the fade; the queen's spell has no visual effect yet (added 2026-12-24).
 
 ### Turn hand-over and idle armies (2026-12-24)
 
@@ -696,6 +696,15 @@ looks down at himself and topples; the king blows the smoke off the muzzle.
   model. The gunshot is one of the battle recordings.
 
 These four are all the one-off fights the sources describe. Any more would be our own jokes.
+
+### The queen's spell (2026-12-24)
+
+- She stops 0.95 of a square away (was 0.6) and casts: light gathers at the staff's crystal
+  for a second, a bolt flies for 0.28 s and bursts on the victim, who reacts then. Pale blue
+  for the white queen, red for the black, like their crystals. `src/components/spell.js`.
+- Fixed on the way: her attack clips were made without a staff, so she raised it upside down
+  and thrust the wrong end forward. While she casts, the game now turns the staff in her
+  hand: crystal up, then tipped at the victim. The clips are unchanged.
 
 ## Audio pipeline (from the user's local setup)
 

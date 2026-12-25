@@ -17,7 +17,7 @@ export const STRIKE_DISTANCE = Object.freeze({
   n: 0.6, // longsword
   b: 0.5, // mace
   r: 0.5, // fists
-  q: 0.6, // staff
+  q: 0.95, // casts from a distance
   k: 0.65, // greatsword
 })
 
@@ -27,6 +27,9 @@ export const SHORT_SPEED = 1.8
 export const MARCH_SPEED = 1.7
 /** The blow always gets at least this much of its clip, so the wind-up shows. */
 const MIN_WINDUP = 1
+/** Seconds the queen's spell gathers in her staff, and then flies. */
+const CHARGE_TIME = 1
+const FLIGHT_TIME = 0.28
 /** Seconds the fallen defender lies there, and then takes to sink away. */
 const LIE_TIME = 0.35
 const SINK_TIME = 0.6
@@ -94,7 +97,10 @@ export function planBattle(event, { mode = 'full', fight, path, reactions }) {
   }
 
   const fightAt = march / (MARCH_SPEED * speed)
-  const hitAt = fightAt + (fight.hit - clipStart) / speed
+  // Every weapon hits when it is thrust; the queen's spell still has to get there.
+  const castAt = fightAt + (fight.hit - clipStart) / speed
+  const casts = event.attacker.type === 'q'
+  const hitAt = castAt + (casts ? FLIGHT_TIME / speed : 0)
   const deathAt = hitAt + Math.min(0.6, positive(reactions?.hit, 'hit') * 0.5) / speed
   const sinkAt = deathAt + (Math.min(1.9, positive(reactions?.death, 'death')) + LIE_TIME) / speed
   const settleAt = Math.max(
@@ -107,6 +113,7 @@ export function planBattle(event, { mode = 'full', fight, path, reactions }) {
     march,
     clipStart,
     fightAt,
+    ...(casts && { chargeAt: Math.max(0, castAt - CHARGE_TIME / speed), castAt }),
     hitAt,
     deathAt,
     sinkAt,
