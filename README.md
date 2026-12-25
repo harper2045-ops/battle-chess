@@ -21,11 +21,12 @@ on the squares. Play a friend at the same computer, or the computer itself.
   pieces walk to their squares, and the rooks are stone golems.
 - **Fights on the board for every capture.** Each kind of piece has its own way
   of winning, and checkmate ends with a fight against the king.
-- **Seven special fights.** Four come from the 1988 game: the rook eats the queen,
+- **Eight special fights.** Four come from the 1988 game: the rook eats the queen,
   the rook smashes the pawn, a knight takes another knight apart, and the king
-  shoots the bishop. Three are new: the bishop knights a knight, then hammers him
-  into the board, the queen shrinks the rook and putts him off the board, and a
-  pawn's shield bounces the queen's spell back and turns her to stone.
+  shoots the bishop. Four are new: the bishop knights a knight, then hammers him
+  into the board, the queen shrinks the rook and putts him off the board, a
+  pawn's shield bounces the queen's spell back and turns her to stone, and two
+  queens duel with magic until one of them is a frog.
 - **Promotion on the board:** the pawn reaches the last row, kneels in a column of
   light and rises as the piece you chose.
 - **Battle speeds:** Normal, Fast, Fastest or Off. You can also skip any fight.

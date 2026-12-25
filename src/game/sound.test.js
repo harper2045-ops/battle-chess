@@ -140,7 +140,7 @@ describe('createSoundController', () => {
     const before = ctx.oscillators.length
     expect(sound.play(SOUND_KINDS.capture)).toBe(true)
     expect(sound.play(SOUND_KINDS.promotion)).toBe(true)
-    expect(sound.play(SOUND_KINDS.promoted)).toBe(true)
+    for (const kind of [SOUND_KINDS.promoted, SOUND_KINDS.beam, SOUND_KINDS.croak]) expect(sound.play(kind)).toBe(true)
     expect(ctx.oscillators.length).toBeGreaterThan(before)
   })
 

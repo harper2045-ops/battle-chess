@@ -6,7 +6,8 @@ import timing from './signatureTiming.json'
  * One-off fights for one attacker and one victim, as in the 1988 game. So far: the rook
  * golem picks up the queen and eats her, or smashes a pawn's head, and one knight takes another
  * apart, limb by limb, the king shoots the bishop, the bishop knights a knight, the queen
- * putts the golem off the board, and the pawn's shield turns the queen to stone.
+ * putts the golem off the board, the pawn's shield turns the queen to stone, and one queen turns
+ * another into a frog.
  * Same idea as planBattle: a timetable, and a pose for any moment of it. Pure maths, no WebGL.
  */
 
@@ -18,6 +19,7 @@ export function signatureFor(event) {
   if (event.attacker.type === 'b' && event.defender.type === 'n') return 'dub'
   if (event.attacker.type === 'q' && event.defender.type === 'r') return 'putt'
   if (event.attacker.type === 'p' && event.defender.type === 'q') return 'mirror'
+  if (event.attacker.type === 'q' && event.defender.type === 'q') return 'hex'
   return null
 }
 
@@ -657,6 +659,115 @@ export function mirrorPose(plan, elapsed) {
       rock: ROCK_ANGLE * (1 - rocking) * Math.sin(rocking * 6 * Math.PI),
       broken: elapsed >= plan.crumbleAt,
       gone: smooth(share(plan.settleAt - 0.4 / plan.speed, plan.settleAt + 0.3 / plan.speed)),
+    },
+  }
+}
+
+/** How far apart two duelling queens stand, in squares; next to each other they have to make do. */
+export const HEX_DISTANCE = 1.3
+/** Where their magic meets: seconds into the clip, and -1 (at the winner) to 1 (at the loser). */
+const PUSH = [
+  [timing.hex.lock, 0], [timing.hex.lock + 0.3, 0], [timing.hex.losing, -0.62], [timing.hex.losing + 0.2, -0.62],
+  [timing.hex.even, 0], [timing.hex.even + 0.35, 0.06], [timing.hex.changed, 1],
+]
+const CROAKS = [5.35, 6.9]
+const CROAK_TIME = 0.4
+/** The frog's leap when the staff comes down; it is gone at the top. */
+const LEAP_TIME = 0.4
+const PUFF_TIME = 1
+
+/**
+ * Two queens fight with magic. The attacker is nearly beaten, then wins: the other queen
+ * becomes a frog, which one stamp of the staff scares into thin air.
+ */
+export function planHex(event, { mode = 'full' } = {}) {
+  const walkSpeed = battleSpeed(mode)
+  const speed = walkSpeed * PACE
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  const march = Math.max(0, distance - HEX_DISTANCE)
+  const startAt = Math.max(TURN_TIME / speed, march / (MARCH_SPEED * walkSpeed))
+  const at = (seconds) => startAt + seconds / speed
+  const { lock, changed, stamp, duration } = timing.hex
+  const settleAt = at(duration)
+  return {
+    speed,
+    walkSpeed,
+    from,
+    target,
+    to: squareToWorld(event.to),
+    stand: mix(from, target, march / distance),
+    startAt,
+    gatherAt: at(lock - 0.6),
+    lockAt: at(lock),
+    push: PUSH.map(([time, place]) => [at(time), place]),
+    changedAt: at(changed),
+    croaksAt: CROAKS.map(at),
+    stampAt: at(stamp),
+    goneAt: at(stamp + LEAP_TIME),
+    cues: [
+      { at: at(lock), sound: 'whoosh' },
+      ...Array.from({ length: 6 }, (_, beat) => ({ at: at(lock + 0.1 + beat * 0.44), sound: 'beam' })),
+      { at: at(changed), sound: 'spell' },
+      { at: at(CROAKS[0]), sound: 'croak' },
+      { at: at(6.25), sound: 'q_laugh' },
+      { at: at(CROAKS[1]), sound: 'croak' },
+      { at: at(stamp), sound: 'bonk' },
+      { at: at(stamp + LEAP_TIME), sound: 'whoosh' },
+    ],
+    settleAt,
+    duration: settleAt + 0.8 / speed,
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
+    },
+  }
+}
+
+/**
+ * Attacker: action, position, yaw. Defender: action, yaw, `visible`. Magic: `gather` and
+ * `strength` (0 to 1), `push` (see PUSH), `burst` (0 to 1, on the loser). Frog: `visible`,
+ * `croak` (0 to 1), `leap` (0 to 1), `puff` (0 to 1, after it has gone).
+ */
+export function hexPose(plan, elapsed) {
+  const share = (start, end) => Math.min(1, Math.max(0, (elapsed - start) / (end - start)))
+  const seconds = (time) => time / plan.speed
+  const forward = yawTowards(plan.from, plan.target)
+  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+  const playing = elapsed >= plan.startAt
+  const attacker = {
+    action: playing ? 'hex' : 'walk',
+    position: mix(plan.from, plan.stand, Math.min(1, elapsed / plan.startAt)),
+    yaw: mixYaw(plan.homeYaw.attacker, forward, elapsed / Math.min(0.6, plan.startAt)),
+  }
+  if (settle > 0) {
+    attacker.action = settle < 0.85 ? 'walk' : 'idle'
+    attacker.position = mix(plan.stand, plan.to, smooth(settle))
+    attacker.yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
+  }
+  const changed = elapsed >= plan.changedAt
+  return {
+    attacker,
+    defender: {
+      action: playing ? 'hexed' : 'idle',
+      yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.startAt)),
+      visible: !changed,
+    },
+    magic: {
+      gather: share(plan.gatherAt, plan.lockAt),
+      strength: changed ? 0 : share(plan.lockAt, plan.lockAt + seconds(0.15)),
+      push: plan.push.slice(1).reduce(
+        (place, [time, next], index) => place + (next - plan.push[index][1]) * smooth(share(plan.push[index][0], time)),
+        plan.push[0][1],
+      ),
+      burst: share(plan.changedAt, plan.changedAt + seconds(FADE_TIME)),
+    },
+    frog: {
+      visible: changed && elapsed < plan.goneAt,
+      croak: Math.max(...plan.croaksAt.map((croak) => Math.sin(Math.PI * share(croak, croak + seconds(CROAK_TIME))))),
+      leap: share(plan.stampAt, plan.goneAt),
+      puff: share(plan.goneAt, plan.goneAt + seconds(PUFF_TIME)),
     },
   }
 }

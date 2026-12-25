@@ -14,7 +14,7 @@ import {
 import { smooth } from '../battle/planBattle.js'
 
 /** Matches the crystals: the white queen's staff is pale blue, the black queen's red. */
-const COLORS = {
+export const COLORS = {
   w: { core: '#f2fbff', glow: '#3f9dff' },
   b: { core: '#fff0dc', glow: '#ff2f1a' },
 }
