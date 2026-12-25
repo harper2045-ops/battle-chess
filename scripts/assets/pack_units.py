@@ -24,8 +24,8 @@ UNITS = [f"{a}_{r}" for a in "wb" for r in "pnbrqk"]
 MOVES = ["attack", "hit", "death", "walk", "fight"]  # fight: make_fight_clips.py
 # One-off fights (make_signature_moves.py): the rook golem eats the queen and
 # smashes the pawn, the knight who loses his limbs, the king who shoots the bishop,
-# and the bishop who knights the knight.
-EXTRA = {"r": ["eat", "smash"], "p": ["poke"], "q": ["struggle"], "n": ["duel", "limbless", "kneel"],
+# the bishop who knights the knight, and the queen who putts the golem off the board.
+EXTRA = {"r": ["eat", "smash", "shrunk"], "p": ["poke"], "q": ["struggle", "putt"], "n": ["duel", "limbless", "kneel"],
          "k": ["shoot"], "b": ["flourish", "dub"]}
 # Everyday fights (make_brawls.py): the winner's side, and how each piece loses to each other.
 for winner, victims in {"p": "pnbrqk", "n": "pbrqk", "b": "pnbrqk", "r": "nbrk", "k": "pnrq"}.items():

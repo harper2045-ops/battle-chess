@@ -21,10 +21,10 @@ on the squares. Play a friend at the same computer, or the computer itself.
   pieces walk to their squares, and the rooks are stone golems.
 - **Fights on the board for every capture.** Each kind of piece has its own way
   of winning, and checkmate ends with a fight against the king.
-- **Five special fights.** Four come from the 1988 game: the rook eats the queen,
+- **Six special fights.** Four come from the 1988 game: the rook eats the queen,
   the rook smashes the pawn, a knight takes another knight apart, and the king
-  shoots the bishop. In the fifth, the bishop knights a knight, then hammers him
-  into the board.
+  shoots the bishop. Two are new: the bishop knights a knight, then hammers him
+  into the board, and the queen shrinks the rook and putts him off the board.
 - **Battle speeds:** Normal, Fast, Fastest or Off. You can also skip any fight.
 - **Human vs Human or Human vs Bot**, playing either side, with Easy, Medium and
   Hard [Stockfish](https://stockfishchess.org/).

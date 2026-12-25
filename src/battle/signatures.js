@@ -5,7 +5,8 @@ import timing from './signatureTiming.json'
 /**
  * One-off fights for one attacker and one victim, as in the 1988 game. So far: the rook
  * golem picks up the queen and eats her, or smashes a pawn's head, and one knight takes another
- * apart, limb by limb, the king shoots the bishop, and the bishop knights a knight.
+ * apart, limb by limb, the king shoots the bishop, the bishop knights a knight, and the queen
+ * putts the golem off the board.
  * Same idea as planBattle: a timetable, and a pose for any moment of it. Pure maths, no WebGL.
  */
 
@@ -15,6 +16,7 @@ export function signatureFor(event) {
   if (event.attacker.type === 'r' && event.defender.type === 'p') return 'smash'
   if (event.attacker.type === 'k' && event.defender.type === 'b') return 'shoot'
   if (event.attacker.type === 'b' && event.defender.type === 'n') return 'dub'
+  if (event.attacker.type === 'q' && event.defender.type === 'r') return 'putt'
   return null
 }
 
@@ -401,6 +403,150 @@ export function knightingPose(plan, elapsed) {
       ),
       visible: elapsed < plan.blowsAt.at(-1) + DRIVE_TIME / plan.speed,
       gone: during(plan.settleAt - 0.4 / plan.speed, SINK_TIME),
+    },
+  }
+}
+
+/** Between the queen's middle and the golem's when he reaches for her, in squares. */
+export const PUTT_DISTANCE = 0.86
+/**
+ * Attacking straight along a file, she would hide him from the player once he is small. So she
+ * comes at him this far round to her right (radians).
+ */
+const ROUND = 0.75
+/** The golem's size: before the fight, looming over her, and after each spell. */
+export const GOLEM_SIZES = [1, 1.25, 0.68, 0.36]
+const SHRINK_TIME = 0.4
+/** Seconds from the light first gathering to the spell being fired. */
+const GATHER_TIME = 0.7
+const FADE_TIME = 0.75
+/** The golem's flight: seconds in the air, height in squares, turns, and where it ends. */
+const FLIGHT_TIME = 1.15
+const FLIGHT_HEIGHT = 1.9
+const FLIGHT_TURNS = 3
+const LANDS_BEYOND = 5.7
+/** The table the board lies on (see BoardStage). */
+const TABLE_Y = -0.39
+/** She turns the staff over and lets it slide to its end, and back. */
+const CLUB_AT = 5.62
+const CLUB_BACK_AT = 7.85
+const CLUB_TIME = 0.35
+/** Her swing: seconds, and degrees from straight down, minus to her right. */
+const SWING = [[5.7, -150], [6.05, 0], [6.2, -14], [6.35, 0], [6.45, 0], [6.8, -150], [6.9, -150], [7.3, 150]]
+
+/**
+ * The queen shrinks the golem twice, then swings her staff and putts him off the board.
+ *
+ * @param options.ball where her crystal meets the board in the swing, in squares from her
+ *   middle: { left, ahead }
+ */
+export function planPutt(event, { mode = 'full', ball }) {
+  if (!Number.isFinite(ball?.left) || !Number.isFinite(ball?.ahead)) throw new Error('Missing ball position')
+  const walkSpeed = battleSpeed(mode)
+  const speed = walkSpeed * PACE
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  // Seen from above, with x to the right and z towards the viewer.
+  const straight = [(target[0] - from[0]) / distance, (target[2] - from[2]) / distance]
+  const round = Math.abs(straight[0]) < 0.5 ? ROUND : 0
+  const ahead = [
+    straight[0] * Math.cos(round) + straight[1] * Math.sin(round),
+    straight[1] * Math.cos(round) - straight[0] * Math.sin(round),
+  ]
+  const left = [ahead[1], -ahead[0]]
+  const stand = [target[0] - ahead[0] * PUTT_DISTANCE, 0, target[2] - ahead[1] * PUTT_DISTANCE]
+  const march = Math.hypot(stand[0] - from[0], stand[2] - from[2])
+  const startAt = Math.max(TURN_TIME / speed, march / (MARCH_SPEED * walkSpeed))
+  const at = (seconds) => startAt + seconds / speed
+  const { casts, zaps, charge, putt, duration } = timing.putt
+  const tee = [0, 2].map((axis, index) => stand[axis] + ahead[index] * ball.ahead + left[index] * ball.left)
+  // He flies to her left until he is well off the board.
+  const far = Math.min(...left.map((step, index) =>
+    (Math.abs(step) < 1e-6 ? Infinity : (Math.sign(step) * LANDS_BEYOND - tee[index]) / step)))
+  const settleAt = at(duration)
+  return {
+    speed,
+    walkSpeed,
+    from,
+    target,
+    to: squareToWorld(event.to),
+    stand,
+    ahead: [ahead[0], 0, ahead[1]],
+    tee: [tee[0], 0, tee[1]],
+    landing: [tee[0] + left[0] * far, TABLE_Y, tee[1] + left[1] * far],
+    startAt,
+    spells: casts.map((cast, index) => ({ chargeAt: at(cast - GATHER_TIME), castAt: at(cast), hitAt: at(zaps[index]) })),
+    chargeAt: charge.map(at),
+    puttAt: at(putt),
+    landsAt: at(putt + FLIGHT_TIME),
+    cues: [
+      { at: at(0.5), sound: 'r_scold' },
+      ...zaps.map((zap) => ({ at: at(zap), sound: 'spell' })),
+      { at: at(5.4), sound: 'q_laugh' },
+      { at: at(putt), sound: 'bonk' },
+      { at: at(putt + FLIGHT_TIME), sound: 'rubble' },
+    ],
+    settleAt,
+    duration: settleAt + 0.8 / speed,
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
+    },
+  }
+}
+
+/**
+ * Queen: action, position, yaw, `club` (0 staff held as usual, 1 by its end, as a golf club)
+ * and `swing` (degrees from straight down, minus to her right). Spells: shares
+ * for spell.js. Golem: action, position, yaw, scale, `spin` (radians, tumbling), `visible`.
+ */
+export function puttPose(plan, elapsed) {
+  const share = (start, end) => Math.min(1, Math.max(0, (elapsed - start) / (end - start)))
+  const during = (start, seconds) => smooth((elapsed - start) / (seconds / plan.speed))
+  const at = (seconds) => plan.startAt + seconds / plan.speed
+  const forward = yawTowards(plan.stand, plan.target)
+  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+  const playing = elapsed >= plan.startAt
+  const attacker = {
+    action: playing ? 'putt' : 'walk',
+    position: mix(plan.from, plan.stand, Math.min(1, elapsed / plan.startAt)),
+    yaw: mixYaw(plan.homeYaw.attacker, forward, elapsed / Math.min(0.6, plan.startAt)),
+    club: during(at(CLUB_AT), CLUB_TIME) - during(at(CLUB_BACK_AT), CLUB_TIME),
+    swing: SWING.slice(1).reduce(
+      (angle, [time, next], index) => angle + (next - SWING[index][1]) * during(at(SWING[index][0]), time - SWING[index][0]),
+      SWING[0][1],
+    ),
+  }
+  if (settle > 0) {
+    attacker.action = settle < 0.85 ? 'walk' : 'idle'
+    attacker.position = mix(plan.stand, plan.to, smooth(settle))
+    attacker.yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
+  }
+
+  const changes = [[plan.startAt, 0.5], ...plan.spells.map(({ hitAt }) => [hitAt, SHRINK_TIME])]
+  const flown = share(plan.puttAt, plan.landsAt)
+  const position = flown > 0
+    ? mix(plan.tee, plan.landing, flown)
+    : mix(plan.target, plan.tee, share(...plan.chargeAt))
+  position[1] = TABLE_Y * flown + 4 * FLIGHT_HEIGHT * flown * (1 - flown)
+  return {
+    attacker,
+    spells: plan.spells.map(({ chargeAt, castAt, hitAt }) => ({
+      charge: share(chargeAt, castAt),
+      flight: share(castAt, hitAt),
+      burst: share(hitAt, hitAt + FADE_TIME / plan.speed),
+    })),
+    defender: {
+      action: playing ? 'shrunk' : 'idle',
+      position,
+      yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.startAt)),
+      scale: changes.reduce(
+        (size, [start, seconds], index) => size + (GOLEM_SIZES[index + 1] - GOLEM_SIZES[index]) * during(start, seconds),
+        GOLEM_SIZES[0],
+      ),
+      spin: flown * FLIGHT_TURNS * 2 * Math.PI,
+      visible: elapsed < plan.landsAt,
     },
   }
 }
