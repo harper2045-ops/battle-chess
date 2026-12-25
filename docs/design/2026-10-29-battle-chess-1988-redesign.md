@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | One fight per attacker (12 clips), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop |
+| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -705,6 +705,28 @@ These four are all the one-off fights the sources describe. Any more would be ou
 - Fixed on the way: her attack clips were made without a staff, so she raised it upside down
   and thrust the wrong end forward. While she casts, the game now turns the staff in her
   hand: crystal up, then tipped at the victim. The clips are unchanged.
+
+### Everyday fights (2026-12-24)
+
+The user found all fights but the queen's dull: walk up, one blow, fall. Each attacker now
+has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours, not 1988's.
+
+| Attacker | Story |
+|---|---|
+| Pawn | Two jabs are swatted away and laughed at. He ducks the answer, stabs a foot, trips the hopping victim and cheers |
+| Knight | Three clashes, blades locked, a shove and a spinning slash. He turns his back; only then does the victim topple |
+| Bishop | Sidesteps, blocks, bonks the head, blesses the dizzy victim and pushes it over with a finger |
+| Rook golem | Ignores two blows, wags a finger, slaps the victim into a spin and dusts off his hands |
+| King | Parries while yawning, kicks the victim away and straightens his crown |
+
+- Key poses like the signature fights: `scripts/assets/make_brawls.py`. Every unit holds its
+  own `brawl` clip and one `vs_<attacker>` clip per way to lose (models +4 MB in all). Kings have
+  losing clips too, because checkmate is shown as a fight.
+- `src/battle/brawls.js` is the timetable, `Brawl.jsx` plays it. The queen keeps her spell, and
+  the old one-blow fight stays as the fallback if a story can't be played.
+- **Pieces walked too far and jumped back.** The walk clip still carried its own 2-3 squares
+  of travel, on top of the game's. The white queen's also drifted 2 squares sideways.
+  `pack_units.py` now takes that travel out, and a fight never steps back.
 
 ## Audio pipeline (from the user's local setup)
 

@@ -60,6 +60,17 @@ export function travelAt(path, time) {
   return path.offsets[index] + (path.offsets[index + 1] - path.offsets[index]) * (at - index)
 }
 
+/** The path without any step back: up to the blow never past where it lands, then held there. */
+function steady(path, hit) {
+  const end = travelAt(path, hit)
+  let furthest = -Infinity
+  const offsets = path.offsets.map((offset, index) => {
+    furthest = Math.max(furthest, index * path.step >= hit ? end : Math.min(offset, end))
+    return furthest
+  })
+  return { step: path.step, offsets }
+}
+
 function positive(value, name) {
   if (!Number.isFinite(value) || value <= 0) throw new Error(`Missing positive ${name} duration`)
   return value
@@ -73,12 +84,13 @@ function positive(value, name) {
  * @param options.reactions { hit, death }: lengths of the defender's clips; { fall }: when
  *   in the death clip the body reaches the floor
  */
-export function planBattle(event, { mode = 'full', fight, path, reactions }) {
+export function planBattle(event, { mode = 'full', fight, path: walked, reactions }) {
   if (mode !== 'full' && mode !== 'short') throw new Error(`Unknown battle mode: ${mode}`)
   positive(fight?.duration, 'fight')
   positive(fight?.hit, 'fight hit')
   if (fight.hit >= fight.duration) throw new Error('The blow must land inside the fight clip')
 
+  const path = steady(walked, fight.hit)
   const speed = mode === 'full' ? 1 : SHORT_SPEED
   const from = squareToWorld(event.from)
   const target = squareToWorld(event.defenderSquare)

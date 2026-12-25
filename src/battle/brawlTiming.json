@@ -1,0 +1,120 @@
+{
+  "p": {
+    "duration": 6.0,
+    "distance": 0.78,
+    "cues": [
+      [
+        0.8,
+        "clash"
+      ],
+      [
+        1.5,
+        "clash"
+      ],
+      [
+        3.3,
+        "spear"
+      ],
+      [
+        4.5,
+        "tink"
+      ],
+      [
+        4.96,
+        "down"
+      ]
+    ]
+  },
+  "n": {
+    "duration": 6.2,
+    "distance": 0.72,
+    "cues": [
+      [
+        0.7,
+        "clash"
+      ],
+      [
+        1.35,
+        "clash"
+      ],
+      [
+        2.0,
+        "clash"
+      ],
+      [
+        3.4,
+        "cut"
+      ],
+      [
+        5.3,
+        "down"
+      ]
+    ]
+  },
+  "b": {
+    "duration": 5.9,
+    "distance": 0.66,
+    "cues": [
+      [
+        1.6,
+        "clash"
+      ],
+      [
+        2.6,
+        "bonk"
+      ],
+      [
+        5.05,
+        "down"
+      ]
+    ]
+  },
+  "r": {
+    "duration": 6.0,
+    "distance": 0.66,
+    "cues": [
+      [
+        0.7,
+        "tink"
+      ],
+      [
+        1.35,
+        "tink"
+      ],
+      [
+        3.2,
+        "stone"
+      ],
+      [
+        5.29,
+        "down"
+      ]
+    ]
+  },
+  "k": {
+    "duration": 5.4,
+    "distance": 0.72,
+    "cues": [
+      [
+        0.8,
+        "clash"
+      ],
+      [
+        1.6,
+        "clash"
+      ],
+      [
+        2.4,
+        "clash"
+      ],
+      [
+        3.2,
+        "mace"
+      ],
+      [
+        3.75,
+        "down"
+      ]
+    ]
+  }
+}

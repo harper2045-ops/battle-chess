@@ -111,6 +111,21 @@ describe('fight on the board', () => {
     expect(yawTowards([0, 0, 0], [0, 0, -1])).toBeCloseTo(0)
   })
 
+  it('never steps back, even when the clip does', () => {
+    const wobbly = { step: 0.5, offsets: [0, 0.4, 0.9, 0.8, 0.5, 0.4] }
+    const script = planBattle(capture('q', { from: 'd1', to: 'd5', defenderSquare: 'd5' }), {
+      fight: { duration: 2.5, hit: 1.5 }, path: wobbly, reactions: { hit: 1, death: 2 },
+    })
+    let furthest = 0
+    for (let time = 0; time <= script.settleAt; time += 0.05) {
+      const { position } = battlePose(script, time).attacker
+      const walked = flat(position, script.from)
+      expect(walked).toBeGreaterThanOrEqual(furthest - 1e-9)
+      expect(walked).toBeLessThanOrEqual(script.gap + 1e-9)
+      furthest = walked
+    }
+  })
+
   it('runs faster in short mode', () => {
     expect(plan(capture('q'), 'short').duration).toBeLessThan(plan(capture('q')).duration / 1.5)
   })

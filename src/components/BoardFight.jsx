@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Vector3 } from 'three'
+import { hasBrawl } from '../battle/brawls.js'
 import fightTiming from '../battle/fightTiming.json'
 import { battlePose, planBattle } from '../battle/planBattle.js'
 import { signatureFor } from '../battle/signatures.js'
@@ -9,6 +10,7 @@ import { useCues } from '../battle/useCues.js'
 import { MAX_DELTA, useFightPlayback } from '../battle/useFightPlayback.js'
 import { clipOf, findRoot, measureFall, measurePath, useFighter } from '../battle/useFighter.js'
 import { BishopShot } from './BishopShot.jsx'
+import { Brawl } from './Brawl.jsx'
 import { FightGuard } from './FightGuard.jsx'
 import { Fighter } from './Fighter.jsx'
 import { KnightDuel } from './KnightDuel.jsx'
@@ -21,7 +23,7 @@ import { BOARD_SURFACE_Y, WALK_RATE } from './fightStage.js'
 /** From the hips up to the chest, in squares. */
 const CHEST = 0.16
 
-/** The ordinary fight: walk up, strike, the defender falls. */
+/** The queen's fight, and the fallback for all others: walk up, strike, the defender falls. */
 function StandardFight({ event, mode, onBlow, onComplete }) {
   const attacker = useFighter(event.attacker)
   const defender = useFighter(event.defender)
@@ -121,8 +123,8 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
 const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash, shoot: BishopShot }
 
 /**
- * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight that breaks
- * becomes an ordinary one; if that breaks too, the move just finishes.
+ * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight or a
+ * brawl that breaks becomes an ordinary one; if that breaks too, the move just finishes.
  */
 export function BoardFight(props) {
   const { event, onComplete } = props
@@ -131,8 +133,8 @@ export function BoardFight(props) {
       <StandardFight {...props} />
     </FightGuard>
   )
-  const Signature = SIGNATURES[signatureFor(event)]
-  return Signature
-    ? <FightGuard fallback={ordinary}><Signature {...props} /></FightGuard>
+  const Story = SIGNATURES[signatureFor(event)] ?? (hasBrawl(event) ? Brawl : null)
+  return Story
+    ? <FightGuard fallback={ordinary}><Story {...props} /></FightGuard>
     : ordinary
 }

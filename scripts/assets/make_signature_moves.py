@@ -135,7 +135,7 @@ class Body:
             rot[side + "Arm"] = frame(d1, hinge) @ frame(out, home).T
             rot[side + "ForeArm"] = frame(d2, hinge) @ frame(out, home).T
             rot[side + "Hand"] = frame(d2 * 0.6 + chest @ Z * 0.4, palms[i]) @ frame(out, -Y).T
-            if hand_turns is not None:
+            if hand_turns is not None and hand_turns[i] is not None:
                 rot[side + "Hand"] = hand_turns[i]
             hip = hips + rot["Hips"] @ self.bone("Hips", side + "Leg")
             upper, lower = (np.linalg.norm(self.bone(side + a, side + b))

@@ -26,6 +26,11 @@ MOVES = ["attack", "hit", "death", "walk", "fight"]  # fight: make_fight_clips.p
 # smashes the pawn, the knight who loses his limbs, and the king who shoots the bishop.
 EXTRA = {"r": ["eat", "smash"], "p": ["poke"], "q": ["struggle"], "n": ["duel", "limbless"],
          "k": ["shoot"], "b": ["flourish"]}
+# Everyday fights (make_brawls.py): the winner's side, and how each piece loses to each other.
+for winner, victims in {"p": "pnbrqk", "n": "pbrqk", "b": "pnbrqk", "r": "nbrk", "k": "pnrq"}.items():
+    EXTRA.setdefault(winner, []).append("brawl")
+    for victim in victims:
+        EXTRA.setdefault(victim, []).append(f"vs_{winner}")
 
 
 def import_glb(path):
@@ -40,6 +45,25 @@ def take_action(objs, name):
     action.name = name
     action.use_fake_user = True
     return action
+
+
+def walk_in_place(arm, action):
+    """Take the march out of the walk clip: the game moves the piece itself, and the clip's
+    own 2-3 squares on top made pieces overshoot and snap back."""
+    root = next(bone for bone in arm.pose.bones if bone.parent is None)
+    path = f'pose.bones["{root.name}"].location'
+    curves = [c for layer in action.layers for strip in layer.strips for bag in strip.channelbags
+              for c in bag.fcurves if c.data_path == path]
+    assert len(curves) == 3, f"no root path in {action.name}"
+    keys = np.array([[key.co[1] for key in curve.keyframe_points] for curve in curves])
+    # Blender's up is Z once the bone's own axes are undone; keep only that part of the path.
+    axes = np.array((arm.matrix_world @ root.bone.matrix_local).to_3x3().normalized())
+    path = axes @ keys
+    path[:2] = path[:2, :1]
+    for curve, values in zip(curves, axes.T @ path):
+        for key, value in zip(curve.keyframe_points, values):
+            key.co[1] = value
+        curve.update()
 
 
 def shrink_images(size):
@@ -102,6 +126,7 @@ def pack(unit):
         actions[move] = take_action(objs, move)
         for o in objs:
             bpy.data.objects.remove(o, do_unlink=True)
+    walk_in_place(arm, actions["walk"])
     if "eat" in actions:
         cut_webs(body, arm, actions["eat"])
     bpy.ops.object.select_all(action="DESELECT")
