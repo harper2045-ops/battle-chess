@@ -1,4 +1,4 @@
-"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, the king who shoots the bishop, and the bishop who knights a knight.
+"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, the king who shoots the bishop, the bishop who knights a knight, and the queen who shrinks the golem and putts him off the board.
 
 The clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
 AssetFurnace's own retarget, like every other move:
@@ -12,7 +12,9 @@ AssetFurnace's own retarget, like every other move:
   flourish  the bishop twirls his mace, spins, beckons, and is shot
   dub       the bishop stops a knight, dubs him, and hammers him into the board
   kneel     the knight kneels to be knighted, and is hammered in
-duel and limbless share one clock; so do smash and poke, shoot and flourish, and dub and kneel. The limbs themselves come off in the game (limbs.js).
+  putt      the queen casts twice, has a look, and swings her staff like a golf club
+  shrunk    the golem grabs at her, wonders at his hands, throws a tantrum and is hit
+duel and limbless share one clock; so do smash and poke, shoot and flourish, dub and kneel, and putt and shrunk. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
     ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
@@ -634,9 +636,106 @@ def kneel(body):
                         foot_turn=(np.eye(3), turn(X, 65 * k["kneel"][0])))
 
 
+# --- The queen putts the golem off the board ----------------------------------------------
+
+CASTS, ZAPS, CHARGE, PUTT, PUTT_END = [1.7, 4.0], [1.95, 4.25], [5.5, 6.05], 7.1, 9.4
+
+# The staff sits in her fist like the mace in the bishop's: its crystal, and a flat side.
+STAFF = MACE
+REGAL = {
+    "hips": (0, -0.02, 0), "yaw": -6, "lean": 0, "nod": 0, "look": 6,
+    "left": (0.32, 0.92, 0.12), "fingers": (0, -1, 0.15), "thumb": (0, 0, 1),
+    "right": (-0.36, 1.05, 0.24), "head": (0.0, 1, 0.12),
+    "lfoot": (0.12, 0, 0.06), "rfoot": (-0.13, 0, -0.06),
+}
+ON_HIP = {"left": (0.27, 1.00, 0.04), "fingers": (-0.6, -0.5, 0.6), "thumb": (0, 0.3, -1)}
+WIND = {"right": (-0.32, 1.40, 0.16), "head": (0.0, 1, -0.15), "lean": -6, "nod": 4}
+FIRE = {"right": (-0.16, 1.34, 0.52), "head": (0.05, 0.45, 0.9), "lean": 9, "yaw": 6}
+# Both hands on the staff, crystal on the board. From here to the end of the swing the game
+# turns the staff in her hands (QueenPutt.jsx); her wrists alone don't follow that far.
+ADDRESS = {"right": (0.14, 0.92, 0.42), "head": (0.0, -1, 0.55), "left": (0.16, 1.02, 0.36), "fingers": (-1, 0, 0.2), "thumb": (0, 1, 0),
+           "lean": 16, "nod": 24, "yaw": 0, "look": 0, "hips": (0, -0.06, -0.03), "lfoot": (0.18, 0, 0.02), "rfoot": (-0.18, 0, 0.0)}
+PUTTING = {
+    0.0: {}, 0.3: {"nod": -10},
+    # He looms; she is not impressed.
+    0.8: {"nod": -14, "lean": -5}, 1.15: WIND, 1.5: {},
+    CASTS[0]: FIRE, 2.1: {},
+    2.6: {**REGAL, **ON_HIP}, 3.3: {"nod": 8},
+    # Still too big.
+    3.4: {}, 3.75: {**WIND, **ON_HIP}, CASTS[1]: {**FIRE, **ON_HIP}, 4.35: {},
+    # Bends down for a look, and laughs behind her hand.
+    4.8: {**REGAL, "lean": 30, "nod": 26, "hips": (0, -0.05, -0.05), "left": (0.20, 0.80, 0.34)},
+    5.15: {},
+    5.4: {"lean": -6, "nod": 6, "hips": (0, -0.02, 0), "left": (0.05, 1.46, 0.24), "fingers": (-0.7, 0.7, 0), "thumb": (0, 0.7, 0.7)},
+    5.5: {"nod": 14}, 5.6: {"nod": 4}, 5.7: {"nod": 14},
+    6.0: ADDRESS,
+    6.2: {"right": (0.08, 0.93, 0.42), "left": (0.10, 1.03, 0.36), "head": (-0.25, -1, 0.55)},
+    6.35: ADDRESS, 6.42: {},
+    6.8: {"right": (-0.44, 1.42, 0.20), "left": (-0.34, 1.46, 0.24), "head": (-0.55, 0.75, -0.35), "yaw": -44, "look": 34, "lean": 10},
+    6.9: {},
+    PUTT: ADDRESS,
+    PUTT + 0.1: {"right": (0.30, 1.08, 0.42), "left": (0.34, 1.16, 0.34), "head": (0.9, -0.3, 0.35), "yaw": 22, "look": 10, "nod": 14},
+    PUTT + 0.28: {"right": (0.36, 1.46, 0.22), "left": (0.42, 1.52, 0.14), "head": (0.45, 0.75, -0.5), "yaw": 46, "look": 34, "lean": 0, "nod": -10,
+                  "hips": (0.04, -0.02, 0)},
+    PUTT + 0.75: {},
+    # Shades her eyes to see where he came down.
+    8.2: {**REGAL, "yaw": 34, "look": 44, "nod": -4, "left": (0.26, 1.66, 0.20), "fingers": (-0.9, 0.1, 0.2), "thumb": (0, 0, -1)},
+    8.95: {},
+    PUTT_END: dict(REGAL),
+}
+
+ROCK = {**STONE, "lfoot": (0.16, 0, 0.05), "rfoot": (-0.16, 0, -0.06)}
+FLINCH = {"left": (0.62, 1.30, 0.10), "right": (-0.62, 1.30, 0.10), "lean": -16, "nod": -12, "look": 0, "hips": (0, -0.08, -0.04)}
+LOOMING = {"left": (0.58, 1.55, 0.20), "right": (-0.58, 1.55, 0.20), "lean": -8, "nod": 16}
+REACHING = {"left": (0.34, 1.16, 0.56), "right": (-0.34, 1.16, 0.56), "lean": 20, "nod": 0, "hips": (0, -0.06, 0.04)}
+RAGE = {"left": (0.34, 1.62, 0.18), "right": (-0.34, 1.62, 0.18), "lean": 0, "nod": -26, "look": 0, "hips": (0, -0.04, 0)}
+SHRUNK = {
+    0.0: {}, 0.55: LOOMING, 1.0: {}, 1.5: REACHING, ZAPS[0]: {},
+    ZAPS[0] + 0.12: FLINCH,
+    # What happened to my hands?
+    2.55: {**STONE, "left": (0.17, 1.24, 0.38), "right": (-0.17, 1.24, 0.38), "nod": 24},
+    2.75: {"look": 16}, 3.0: {"look": -16}, 3.2: {"look": 0, "nod": -20},
+    3.45: LOOMING, 3.9: REACHING, ZAPS[1]: {},
+    ZAPS[1] + 0.12: FLINCH,
+    4.7: {**STONE, "nod": -34}, 5.1: {},
+    5.35: RAGE, 6.1: {},
+    PUTT: RAGE,
+    PUTT + 0.1: {"left": (0.62, 1.60, 0.05), "right": (-0.62, 1.60, 0.05), "lean": -12, "nod": -10, "hips": (0, 0, 0),
+                 "lfoot": (0.42, 0.12, 0.05), "rfoot": (-0.42, 0.12, 0.05)},
+    PUTT_END: {},
+}
+
+
+def putt(body):
+    at = follow(PUTTING, REGAL)
+    for t in np.arange(0, PUTT_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(FIST, k["fingers"], k["thumb"]), grip(STAFF, k["head"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
+
+
+def shrunk(body):
+    at = follow(SHRUNK, ROCK)
+    for t in np.arange(0, PUTT_END + 1e-6, 1 / FPS):
+        k = at(t)
+        if CHARGE[0] - 0.3 < t < PUTT:  # Hops with rage, all the way to her feet, shaking his fists.
+            share = min(1, (t - CHARGE[0] + 0.3) / 0.15, (PUTT - t) / 0.05)
+            hop = 0.26 * share * abs(np.sin(np.pi * (t - CHARGE[0]) / 0.275))
+            shake = 0.17 * share * np.sin(2 * np.pi * t / 0.275)
+            for name in ("hips", "lfoot", "rfoot"):
+                k[name] = k[name] + hop * Y
+            k["left"], k["right"] = k["left"] + (hop + shake) * Y, k["right"] + (hop - shake) * Y
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], foot_turn=np.eye(3))
+
+
 CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n"),
                  "smash": (smash, "r"), "poke": (poke, "p"),
-                 "shoot": (shoot, "k"), "flourish": (flourish, "b"), "dub": (dub, "b"), "kneel": (kneel, "n")}
+                 "shoot": (shoot, "k"), "flourish": (flourish, "b"), "dub": (dub, "b"), "kneel": (kneel, "n"),
+                 "putt": (putt, "q"), "shrunk": (shrunk, "r")}
 
 
 def main():
@@ -667,6 +766,7 @@ def main():
                                   "smash": {"duration": SMASH_END, "pokes": POKES, "bonk": BONK, "slam": SLAM},
                                   "shoot": {"duration": SHOW_END, "draw": DRAW, "shot": SHOT, "blow": BLOW, "stow": STOW},
                                   "dub": {"duration": DUB_END, "halt": HALT, "taps": TAPS, "blows": BLOWS},
+                                  "putt": {"duration": PUTT_END, "casts": CASTS, "zaps": ZAPS, "charge": CHARGE, "putt": PUTT},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r", "w_k", "b_k")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)

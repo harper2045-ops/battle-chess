@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, duelPose, knightingPose, mealPose, planDuel, planKnighting, planMeal, planShooting, planSmash, shootingPose, signatureFor, smashPose } from './signatures.js'
+import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, GOLEM_SIZES, PUTT_DISTANCE, duelPose, knightingPose, mealPose, planDuel, planKnighting, planMeal, planPutt, planShooting, planSmash, puttPose, shootingPose, signatureFor, smashPose } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -19,7 +19,7 @@ describe('signature fights', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub' }[a + d] ?? null)
+        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub', qr: 'putt' }[a + d] ?? null)
       }
     }
   })
@@ -192,5 +192,63 @@ describe('the bishop knights the knight', () => {
   it('sounds every blow, with only one tap of metal before them', () => {
     const sounds = planKnighting(dub('b2', 'f6', 'w')).cues.map(({ sound }) => sound)
     expect(sounds).toEqual(['b_bless', 'tink', 'bonk', 'n_hurt', 'bonk', 'slam'])
+  })
+})
+
+describe('the queen putts the golem off the board', () => {
+  const ball = { left: 0.02, ahead: 0.6 }
+  const putt = (from, to, color) => ({
+    ...meal(from, to, color),
+    attacker: { type: 'q', color },
+    defender: { type: 'r', color: color === 'w' ? 'b' : 'w' },
+  })
+  const squares = [['d1', 'd8', 'w'], ['d8', 'h4', 'b'], ['a1', 'a2', 'w'], ['h1', 'a8', 'w'], ['e5', 'b5', 'b']]
+
+  it.each(squares)('smaller with each spell, then off the board: %s takes %s', (from, to, color) => {
+    const plan = planPutt(putt(from, to, color), { ball })
+    const start = puttPose(plan, 0)
+    expect(start).toMatchObject({ attacker: { club: 0 }, defender: { action: 'idle', scale: 1, spin: 0, visible: true } })
+    expect(flat(start.attacker.position, squareToWorld(from))).toBeCloseTo(0)
+    plan.spells.forEach(({ hitAt }, index) => {
+      expect(puttPose(plan, hitAt).defender.scale).toBeCloseTo(GOLEM_SIZES[index + 1])
+      expect(puttPose(plan, hitAt + 1).defender.scale).toBeCloseTo(GOLEM_SIZES[index + 2])
+    })
+    const hit = puttPose(plan, plan.puttAt)
+    expect(hit.attacker.club).toBeCloseTo(1)
+    expect(hit.attacker.swing).toBeCloseTo(0)
+    expect(flat(hit.attacker.position, squareToWorld(to))).toBeCloseTo(PUTT_DISTANCE)
+    expect(flat(hit.attacker.position, hit.defender.position)).toBeCloseTo(Math.hypot(ball.left, ball.ahead))
+    expect(Math.max(...plan.landing.map(Math.abs))).toBeGreaterThan(4.7)
+    const end = puttPose(plan, plan.duration)
+    expect(end).toMatchObject({ attacker: { club: 0 }, defender: { visible: false } })
+    expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
+  })
+
+  it('sends him to her left', () => {
+    // White looks up the board, so her left is the a-file's side; Black's is the h-file's.
+    expect(planPutt(putt('d1', 'd8', 'w'), { ball }).landing[0]).toBeLessThan(-4.7)
+    expect(planPutt(putt('d8', 'd1', 'b'), { ball }).landing[0]).toBeGreaterThan(4.7)
+  })
+
+  it('never hides him behind her, seen from either end of the board', () => {
+    for (const [from, to, color] of squares) {
+      const plan = planPutt(putt(from, to, color), { ball })
+      expect(Math.abs(plan.stand[0] - plan.target[0])).toBeGreaterThan(0.5)
+      expect(Math.abs(plan.stand[0] - plan.tee[0])).toBeGreaterThan(0.35)
+    }
+  })
+
+  it('never jumps, and is quicker in short mode', () => {
+    const event = putt('d1', 'd8', 'w')
+    const plan = planPutt(event, { ball })
+    let last = puttPose(plan, 0)
+    for (let t = 1 / 60; t <= plan.duration; t += 1 / 60) {
+      const next = puttPose(plan, t)
+      expect(flat(next.attacker.position, last.attacker.position)).toBeLessThan(0.08)
+      if (t < plan.puttAt) expect(flat(next.defender.position, last.defender.position)).toBeLessThan(0.08)
+      last = next
+    }
+    expect(planPutt(event, { mode: 'short', ball }).duration).toBeLessThan(plan.duration / 1.5)
+    expect(() => planPutt(event, {})).toThrow('Missing ball position')
   })
 })

@@ -601,7 +601,7 @@ close to the 1988 game as possible.
 | Pieces walk to their square | Now the same (they used to slide, and knights hopped) |
 | The checkmating piece fights and defeats the king | Now the same |
 | A bell rings on check (NES) | Now the same |
-| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop, and our own bishop knights knight |
+| 35 different fights, many of them jokes | A short story per attacker (see "Everyday fights"), plus signature fights: rook eats queen, rook smashes pawn, knight dismembers knight, king shoots bishop, and our own bishop knights knight and queen putts rook |
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
@@ -712,6 +712,21 @@ three blows, blesses the spot and walks onto it.
 - Sounds are existing ones: one quiet tap, two bonks and a slam, plus the bishop's blessing and one
   grunt. It is the first signature fight with voices.
 
+**6. The queen putts the rook golem off the board** (queen takes rook, both colours, about 12 s
+after the walk; Fast is 1.8×; added 2026-12-25). The golem swells and reaches for her, as when he
+eats her. Her spell shrinks him to two thirds; he wonders at his hands and reaches again, and a
+second spell leaves him knee-high. He hops up to her feet in a rage. She laughs, turns her staff
+over, takes aim and swings it like a golf club. He sails off the board, and she shades her eyes
+to see where he lands.
+
+- Entirely our joke; the sources only say that the 1988 queen casts spells. No blood.
+- Motions: `putt` and `shrunk` in `make_signature_moves.py`, on one shared clock. During the swing
+  `QueenPutt.jsx` turns the staff in her hands, since her wrists can't follow that far, and
+  measures where the crystal meets the board, so the golem stands exactly there.
+- He always flies to her left. When she attacks straight along a file she comes at him from an
+  angle, or her back would hide the little golem from the player.
+- Sounds are existing ones: a grumble, two spells, a laugh, one bonk and distant rubble. No metal.
+
 ### The queen's spell (2026-12-24)
 
 - She stops 0.95 of a square away (was 0.6) and casts: light gathers at the staff's crystal
@@ -767,7 +782,7 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
   chuckles and sighs, plus the bishop's blessing, the golem's grumble and the king's yawn. Two per
   fight, one joke and one reaction, well under the blows (the user found a first version with
   shouts and death screams too much). Every piece has its own voice, shared by both armies. Only the everyday
-  fights and the knighting use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
+  fights, the knighting and the putt use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
   levels them. Cues are written as `winner:hurt` / `loser:die` in `make_brawls.py`.
 - **SFX: Stable Audio 3 medium** (`~/stable-audio-3/src/.venv`), run on the processor, not
   the graphics chip: 18 sounds, four takes each, about 20 minutes.
