@@ -1,4 +1,4 @@
-"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, and the king who shoots the bishop.
+"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, the king who shoots the bishop, and the bishop who knights a knight.
 
 The clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
 AssetFurnace's own retarget, like every other move:
@@ -10,7 +10,9 @@ AssetFurnace's own retarget, like every other move:
   poke      the pawn pokes, looks up, and reels about with his helmet in his chest
   shoot     the king leans on his sword, sighs, draws a pistol and blows off the smoke
   flourish  the bishop twirls his mace, spins, beckons, and is shot
-duel and limbless share one clock; so do smash and poke, and shoot and flourish. The limbs themselves come off in the game (limbs.js).
+  dub       the bishop stops a knight, dubs him, and hammers him into the board
+  kneel     the knight kneels to be knighted, and is hammered in
+duel and limbless share one clock; so do smash and poke, shoot and flourish, and dub and kneel. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
     ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
@@ -146,7 +148,7 @@ class Body:
             rot[side + "Shin"] = frame(d2, hinge) @ frame(-Y, X).T
             rot[side + "Foot"] = base if hip_turn is None else rot[side + "Shin"]
             if foot_turn is not None:
-                rot[side + "Foot"] = foot_turn
+                rot[side + "Foot"] = foot_turn[i] if isinstance(foot_turn, tuple) else foot_turn
         full = np.empty((77, 3, 3))
         joints = np.empty((77, 3))
         joints[0] = hips
@@ -531,9 +533,110 @@ def flourish(body):
                         hand_turns=turns, foot_turn=base if fallen > 0.5 else round_)
 
 
+# --- The bishop knights the knight ------------------------------------------------------
+
+HALT, DOWN, TAPS, BLOWS, DUB_END = 0.9, 3.1, [3.75, 4.5], [6.2, 7.0, 7.8], 9.3
+
+PRIEST = {
+    "hips": (0, -0.02, 0), "yaw": -4, "lean": 0, "nod": 2, "look": 4,
+    "left": (0.34, 0.90, 0.10), "fingers": (0, -1, 0.1), "thumb": (0, 0, 1),
+    "right": (-0.36, 0.95, 0.16), "head": (-0.15, -0.75, 0.6),
+    "lfoot": (0.12, 0, 0.12), "rfoot": (-0.13, 0, -0.12),
+}
+PALM = {"fingers": (0, 1, 0.1), "thumb": (-1, 0, 0)}
+RAISED = {"right": (-0.16, 1.86, 0.02), "head": (-0.1, 0.55, -0.85), "left": (0.02, 1.76, 0.08), "fingers": (-0.7, 0.7, 0),
+          "thumb": (0, 0.3, 1), "lean": -12, "nod": 14, "yaw": 0, "look": 0, "hips": (0, -0.02, 0)}
+DUB = {
+    0.0: {}, 0.5: {},
+    # Stop! Now down, boy, down.
+    HALT: {"left": (0.10, 1.46, 0.50), **PALM, "lean": -3, "yaw": -14, "look": 12},
+    1.45: {},
+    1.75: {"left": (0.12, 1.28, 0.50), "fingers": (0, 0.1, 1), "yaw": -8},
+    1.95: {"left": (0.12, 1.02, 0.50), "fingers": (0, -0.3, 1), "nod": 14}, 2.15: {"left": (0.12, 1.24, 0.50)},
+    2.35: {"left": (0.12, 0.98, 0.50)}, 2.6: {},
+    # Blesses him, and dubs him on both shoulders.
+    3.2: {"right": (-0.28, 1.36, 0.34), "head": (0.0, 0.85, 0.5), "left": (0.20, 1.44, 0.30), **PALM, "nod": 12, "look": 4},
+    TAPS[0] - 0.15: {"right": (-0.24, 1.34, 0.50), "head": (0.02, 0.25, 1)},
+    TAPS[0]: {"right": (-0.24, 1.12, 0.56), "head": (0.02, -0.1, 1), "lean": 8, "yaw": 0},
+    TAPS[0] + 0.12: {},
+    TAPS[0] + 0.4: {"right": (-0.12, 1.42, 0.46), "head": (0.1, 0.5, 0.9), "lean": 4},
+    TAPS[1]: {"right": (0.0, 1.12, 0.56), "head": (0.28, -0.1, 1), "lean": 8},
+    TAPS[1] + 0.12: {},
+    4.9: {**PRIEST, "right": (-0.26, 1.24, 0.28), "head": (0.0, 1, 0.1)},
+    # Is anyone looking?
+    5.15: {"look": 62, "nod": 4}, 5.35: {}, 5.6: {"look": -58}, 5.75: {},
+    BLOWS[0] - 0.12: RAISED,
+    BLOWS[0]: {"right": (-0.05, 1.20, 0.58), "head": (0.08, -0.05, 1), "left": (0.09, 1.16, 0.46), "lean": 20, "hips": (0, -0.06, 0.04)},
+    # Each blow follows him down.
+    BLOWS[0] + 0.09: {"right": (-0.05, 0.84, 0.56), "left": (0.09, 0.80, 0.44), "lean": 34, "hips": (0, -0.12, 0.02)},
+    BLOWS[0] + 0.25: {},
+    BLOWS[1] - 0.14: RAISED,
+    BLOWS[1]: {"right": (-0.05, 0.78, 0.80), "head": (0.08, -0.08, 1), "left": (0.09, 0.76, 0.68), "lean": 38, "hips": (0, -0.14, 0.14)},
+    BLOWS[1] + 0.09: {"right": (-0.05, 0.42, 0.82), "head": (0.08, -0.24, 1), "left": (0.09, 0.39, 0.70), "lean": 54, "hips": (0, -0.28, 0.14)},
+    BLOWS[1] + 0.25: {},
+    BLOWS[2] - 0.14: {**RAISED, "lean": -16},
+    BLOWS[2]: {"right": (-0.05, 0.40, 0.82), "head": (0.08, -0.22, 1), "left": (0.09, 0.37, 0.70), "lean": 56, "hips": (0, -0.30, 0.14)},
+    BLOWS[2] + 0.09: {"right": (-0.05, 0.20, 0.80), "head": (0.08, -0.14, 1), "left": (0.09, 0.18, 0.68), "lean": 64, "hips": (0, -0.38, 0.12)},
+    BLOWS[2] + 0.25: {},
+    # Rest in peace.
+    8.5: {**PRIEST, "left": (0.10, 1.52, 0.38), **PALM, "nod": 26}, 8.7: {"left": (0.10, 1.24, 0.42)},
+    8.85: {"left": (0.24, 1.38, 0.38)}, 9.0: {"left": (-0.02, 1.38, 0.40)},
+    DUB_END: dict(PRIEST),
+}
+
+SQUIRE = {**GUARD, "kneel": 0}
+STUCK = {"left": (0.56, 0.98, 0.14), "right": (-0.56, 0.98, 0.14)}
+KNEEL = {
+    0.0: {},
+    0.5: {"right": (-0.36, 1.66, 0.0), "blade": (-0.1, 0.6, -0.8), "yaw": -30, "lean": -4},
+    0.78: {"right": (-0.30, 1.68, 0.12), "blade": (-0.05, 0.9, -0.4), "yaw": -16, "lean": 8, "hips": (0, -0.08, 0.06)},
+    # Stops in mid-swing, puzzled.
+    HALT + 0.12: {"lean": -8, "hips": (0, -0.04, -0.04), "yaw": -14, "nod": -4},
+    1.35: {}, 1.6: {"tilt": 9, "look": 22}, 1.85: {},
+    2.15: {"right": (-0.40, 1.00, 0.14), "blade": (-0.5, 0.75, 0.4), "tilt": 0, "look": 0, "yaw": 0, "lean": 0},
+    # Who, me? Oh, my lord!
+    2.3: {"nod": 16}, 2.45: {"nod": -8},
+    DOWN: {"kneel": 1, "hips": (0, -0.42, -0.04), "lfoot": (0.13, 0, 0.30), "rfoot": (-0.13, 0.05, -0.42), "lean": 10, "nod": 30,
+           "left": (0.36, 0.74, 0.24), "right": (-0.44, 0.66, 0.10), "blade": (-0.9, -0.15, 0.3)},
+    TAPS[0]: {}, TAPS[0] + 0.08: {"tilt": -4, "hips": (0, -0.44, -0.04)}, TAPS[0] + 0.3: {"tilt": 0, "hips": (0, -0.42, -0.04)},
+    TAPS[1]: {}, TAPS[1] + 0.08: {"tilt": 4, "hips": (0, -0.44, -0.04)}, TAPS[1] + 0.3: {"tilt": 0, "hips": (0, -0.42, -0.04)},
+    # So proud.
+    5.1: {"nod": -14, "lean": -4}, 5.4: {}, 5.75: {"nod": 30, "lean": 8},
+    BLOWS[0]: {},
+    BLOWS[0] + 0.1: {**STUCK, "nod": 14, "lean": 0, "blade": (-0.9, 0.3, 0.3)},
+    # Looks up: another one?
+    6.55: {"nod": -30}, 6.7: {"left": (0.50, 1.20, 0.14), "right": (-0.50, 1.20, 0.14), "tilt": 6}, 6.85: {**STUCK, "tilt": -6},
+    BLOWS[1]: {"tilt": 0}, BLOWS[1] + 0.1: {"nod": 10, "left": (0.42, 1.12, 0.14), "right": (-0.42, 1.12, 0.14)},
+    7.35: {"nod": -34}, BLOWS[2]: {}, BLOWS[2] + 0.1: {"nod": 0, "left": (0.26, 1.05, 0.14), "right": (-0.26, 1.05, 0.14)},
+    DUB_END: {},
+}
+
+
+def dub(body):
+    at = follow(DUB, PRIEST)
+    for t in np.arange(0, DUB_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(FIST, k["fingers"], k["thumb"]), grip(MACE, k["head"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
+
+
+def kneel(body):
+    at = follow(KNEEL, SQUIRE)
+    for t in np.arange(0, DUB_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(SHIELD, k["shield"], Z), grip(SWORD, k["blade"], X)]
+        # The foot behind him stands on its toes.
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]) @ turn(Z, k["tilt"][0]), look=k["look"][0], hand_turns=turns,
+                        foot_turn=(np.eye(3), turn(X, 65 * k["kneel"][0])))
+
+
 CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n"),
                  "smash": (smash, "r"), "poke": (poke, "p"),
-                 "shoot": (shoot, "k"), "flourish": (flourish, "b")}
+                 "shoot": (shoot, "k"), "flourish": (flourish, "b"), "dub": (dub, "b"), "kneel": (kneel, "n")}
 
 
 def main():
@@ -563,6 +666,7 @@ def main():
                                   "duel": {"duration": DUEL_END, "clashes": CLASHES, "cuts": CUTS, "shove": SHOVE},
                                   "smash": {"duration": SMASH_END, "pokes": POKES, "bonk": BONK, "slam": SLAM},
                                   "shoot": {"duration": SHOW_END, "draw": DRAW, "shot": SHOT, "blow": BLOW, "stow": STOW},
+                                  "dub": {"duration": DUB_END, "halt": HALT, "taps": TAPS, "blows": BLOWS},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r", "w_k", "b_k")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)

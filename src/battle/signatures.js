@@ -5,7 +5,7 @@ import timing from './signatureTiming.json'
 /**
  * One-off fights for one attacker and one victim, as in the 1988 game. So far: the rook
  * golem picks up the queen and eats her, or smashes a pawn's head, and one knight takes another
- * apart, limb by limb, and the king shoots the bishop.
+ * apart, limb by limb, the king shoots the bishop, and the bishop knights a knight.
  * Same idea as planBattle: a timetable, and a pose for any moment of it. Pure maths, no WebGL.
  */
 
@@ -14,6 +14,7 @@ export function signatureFor(event) {
   if (event.attacker.type === 'n' && event.defender.type === 'n') return 'duel'
   if (event.attacker.type === 'r' && event.defender.type === 'p') return 'smash'
   if (event.attacker.type === 'k' && event.defender.type === 'b') return 'shoot'
+  if (event.attacker.type === 'b' && event.defender.type === 'n') return 'dub'
   return null
 }
 
@@ -322,6 +323,84 @@ export function shootingPose(plan, elapsed) {
       action: showing ? 'flourish' : 'idle',
       yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, turning),
       sunk: smooth((elapsed - plan.sinkAt) / (SINK_TIME / plan.speed)),
+    },
+  }
+}
+
+/** Between the bishop's middle and the kneeling knight's, in squares: the mace reaches his head. */
+export const DUB_DISTANCE = 0.57
+/** How far into the board each blow has driven him, in squares, and how quickly it does. */
+export const DRIVEN = [0, 0.26, 0.56, 1.1]
+const DRIVE_TIME = 0.08
+
+/** The bishop dubs a knight, then hammers him into the board like a tent peg. */
+export function planKnighting(event, { mode = 'full' } = {}) {
+  const walkSpeed = battleSpeed(mode)
+  const speed = walkSpeed * PACE
+  const from = squareToWorld(event.from)
+  const target = squareToWorld(event.defenderSquare)
+  const distance = Math.hypot(target[0] - from[0], target[2] - from[2])
+  const march = Math.max(0, distance - DUB_DISTANCE)
+  const dubAt = Math.max(TURN_TIME / speed, march / (MARCH_SPEED * walkSpeed))
+  const at = (seconds) => dubAt + seconds / speed
+  const { taps, blows, duration } = timing.dub
+  const settleAt = at(duration)
+  return {
+    speed,
+    walkSpeed,
+    from,
+    target,
+    to: squareToWorld(event.to),
+    stand: mix(from, target, march / distance),
+    dubAt,
+    blowsAt: blows.map(at),
+    cues: [
+      { at: at(taps[0] - 0.75), sound: 'b_bless' },
+      { at: at(taps[0]), sound: 'tink' },
+      { at: at(blows[0]), sound: 'bonk' },
+      { at: at(blows[0] + 0.12), sound: 'n_hurt' },
+      { at: at(blows[1]), sound: 'bonk' },
+      { at: at(blows[2]), sound: 'slam' },
+    ],
+    settleAt,
+    duration: settleAt + 0.8 / speed,
+    homeYaw: {
+      attacker: event.attacker.color === 'b' ? Math.PI : 0,
+      defender: event.defender.color === 'b' ? Math.PI : 0,
+    },
+  }
+}
+
+/**
+ * Bishop: action, position, yaw. Knight: action, yaw, `driven` (squares into the board),
+ * `visible`, and `gone` (0 to 1: his sword and shield sinking away).
+ */
+export function knightingPose(plan, elapsed) {
+  const during = (start, seconds) => smooth((elapsed - start) / (seconds / plan.speed))
+  const forward = yawTowards(plan.from, plan.target)
+  const settle = (elapsed - plan.settleAt) / (plan.duration - plan.settleAt)
+  const dubbing = elapsed >= plan.dubAt
+  const attacker = {
+    action: dubbing ? 'dub' : 'walk',
+    position: mix(plan.from, plan.stand, Math.min(1, elapsed / plan.dubAt)),
+    yaw: mixYaw(plan.homeYaw.attacker, forward, elapsed / 0.2),
+  }
+  if (settle > 0) {
+    attacker.action = settle < 0.85 ? 'walk' : 'idle'
+    attacker.position = mix(plan.stand, plan.to, smooth(settle))
+    attacker.yaw = mixYaw(forward, plan.homeYaw.attacker, (settle - 0.6) / 0.4)
+  }
+  return {
+    attacker,
+    defender: {
+      action: dubbing ? 'kneel' : 'idle',
+      yaw: mixYaw(plan.homeYaw.defender, forward + Math.PI, elapsed / Math.min(0.6, plan.dubAt)),
+      driven: plan.blowsAt.reduce(
+        (sum, blow, index) => sum + (DRIVEN[index + 1] - DRIVEN[index]) * during(blow, DRIVE_TIME),
+        0,
+      ),
+      visible: elapsed < plan.blowsAt.at(-1) + DRIVE_TIME / plan.speed,
+      gone: during(plan.settleAt - 0.4 / plan.speed, SINK_TIME),
     },
   }
 }
