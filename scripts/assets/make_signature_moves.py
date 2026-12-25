@@ -1,4 +1,4 @@
-"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, the king who shoots the bishop, the bishop who knights a knight, and the queen who shrinks the golem and putts him off the board.
+"""Hand-animated motions for the one-off fights of the 1988 game. The rook golem eats the queen, the knight who loses his limbs, the golem smashing a pawn, the king who shoots the bishop, the bishop who knights a knight, the queen who shrinks the golem and putts him off the board, and the pawn whose shield turns the queen to stone.
 
 The clips, written as key poses on Kimodo's SOMA skeleton and put on the units with
 AssetFurnace's own retarget, like every other move:
@@ -14,7 +14,9 @@ AssetFurnace's own retarget, like every other move:
   kneel     the knight kneels to be knighted, and is hammered in
   putt      the queen casts twice, has a look, and swings her staff like a golf club
   shrunk    the golem grabs at her, wonders at his hands, throws a tantrum and is hit
-duel and limbless share one clock; so do smash and poke, shoot and flourish, dub and kneel, and putt and shrunk. The limbs themselves come off in the game (limbs.js).
+  mirror    the pawn hides behind his shield, peeks, pokes the statue and jumps when it breaks
+  petrify   the queen laughs, casts, and freezes when her own spell comes back
+duel and limbless share one clock; so do smash and poke, shoot and flourish, dub and kneel, putt and shrunk, and mirror and petrify. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
     ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
@@ -732,10 +734,84 @@ def shrunk(body):
                         hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], foot_turn=np.eye(3))
 
 
+# --- The pawn turns the queen to stone -----------------------------------------------------
+
+CAST, BOUNCE, STRUCK, CREEP, NUDGE, CRUMBLE, MIRROR_END = 2.1, 2.4, 2.75, [4.2, 4.8], 5.2, 6.4, 8.7
+
+COWER = {"left": (0.05, 1.18, 0.42), "front": (0.0, 0.3, 1.0), "right": (-0.36, 0.86, -0.04), "point": (-0.15, 0.9, 0.3),
+         "hips": (0, -0.34, -0.04), "lean": 14, "nod": 30, "look": 0, "yaw": 0, "tilt": 0}
+CHEER = {"left": (0.46, 1.50, 0.10), "front": (0.4, 0.3, 0.8), "right": (-0.34, 1.72, 0.06), "point": (0.0, 1.0, 0.1),
+         "hips": (0, -0.03, 0), "lean": -6, "nod": -18, "look": 0, "yaw": 0, "tilt": 0}
+MIRROR = {
+    0.0: {},
+    # Shakes his spear at her.
+    0.3: {"right": (-0.30, 1.24, -0.06)}, 0.5: {"right": (-0.26, 1.02, -0.12)},
+    0.7: {"right": (-0.30, 1.24, -0.06)}, 0.9: {"right": (-0.26, 1.02, -0.12)},
+    # Sees the light gather, and gets behind his shield.
+    1.35: {"nod": -30, "lean": -8, "hips": (0, -0.05, -0.02)}, 1.6: {},
+    1.9: COWER, BOUNCE: {},
+    BOUNCE + 0.09: {"left": (0.06, 1.12, 0.34), "hips": (0, -0.38, -0.08), "lean": 4},
+    2.7: COWER, 3.3: {},
+    # Is she still there? Is she all right?
+    3.6: {"left": (0.36, 1.06, 0.28), "front": (0.3, 0.1, 1.0), "hips": (0, -0.16, 0), "lean": 4, "nod": -16, "tilt": 9, "look": -16},
+    3.8: {}, 4.0: {"tilt": -9, "look": 16}, CREEP[0]: {},
+    # Creeps up (the game moves him) for one careful poke.
+    4.35: {"rfoot": (-0.15, 0.10, -0.06)}, 4.5: {"rfoot": MARCHER["rfoot"]}, 4.65: {"lfoot": (0.13, 0.10, 0.20)},
+    CREEP[1]: {**MARCHER, "right": (-0.28, 1.06, -0.24), "point": (0.08, 0.2, 1.0), "lean": -4, "nod": -8},
+    NUDGE: {"right": (-0.22, 1.16, 0.12), "point": (0.12, 0.2, 1.0), "lean": 12, "yaw": 0, "hips": (0, -0.10, 0.05)},
+    NUDGE + 0.12: {},
+    5.55: dict(MARCHER), 5.85: {"tilt": 10, "nod": -18, "lean": 6}, CRUMBLE: {},
+    CRUMBLE + 0.14: {**COWER, "hips": (0, -0.24, -0.06), "lean": -8},
+    CRUMBLE + 0.3: COWER, 7.05: {},
+    # Oh! He did that!
+    7.3: {"left": (0.36, 1.06, 0.28), "front": (0.3, 0.1, 1.0), "hips": (0, -0.12, 0), "lean": 12, "nod": 26}, 7.45: {},
+    7.7: CHEER, 7.85: {"right": (-0.34, 1.42, 0.06), "hips": (0, -0.09, 0)}, 8.0: CHEER,
+    8.15: {"right": (-0.34, 1.42, 0.06), "hips": (0, -0.09, 0)}, 8.3: CHEER,
+    MIRROR_END: dict(MARCHER),
+}
+
+BEHIND_HAND = {"left": (0.05, 1.46, 0.24), "fingers": (-0.7, 0.7, 0), "thumb": (0, 0.7, 0.7), "lean": -6}
+PETRIFY = {
+    0.0: {},
+    # What is that, down there? How sweet.
+    0.35: {"nod": 24, "lean": 8}, 0.6: {**BEHIND_HAND, "nod": 16},
+    0.7: {"nod": 4}, 0.8: {"nod": 16}, 0.9: {"nod": 4}, 1.0: {"nod": 16}, 1.15: {},
+    1.5: {**WIND, **ON_HIP, "nod": 10}, 1.85: {},
+    CAST: {**FIRE, **ON_HIP, "head": (0.05, 0.05, 1), "nod": 16}, STRUCK: {},
+    STRUCK + 0.14: {"lean": -14, "nod": 8, "left": (0.44, 1.30, 0.30), "fingers": (0.1, 1, 0.1), "thumb": (-1, 0, 0),
+                    "right": (-0.46, 1.16, 0.24), "head": (-0.1, 1, 0.1), "yaw": 0, "look": 0, "hips": (0, -0.04, -0.03)},
+    # Looks at her own hand, and that is how she stays.
+    STRUCK + 0.6: {"lean": -4, "nod": 14, "look": 14, "left": (0.22, 1.40, 0.36), "thumb": (1, 0, 0)},
+    MIRROR_END: {},
+}
+
+
+def mirror(body):
+    at = follow(MIRROR, MARCHER)
+    for t in np.arange(0, MIRROR_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(ROUND_SHIELD, k["front"], -Y), grip(SPEAR, k["point"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]) @ turn(Z, k["tilt"][0]), look=k["look"][0],
+                        hand_turns=turns, foot_turn=np.eye(3))
+
+
+def petrify(body):
+    at = follow(PETRIFY, REGAL)
+    for t in np.arange(0, MIRROR_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(FIST, k["fingers"], k["thumb"]), grip(STAFF, k["head"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
+
+
 CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n"),
                  "smash": (smash, "r"), "poke": (poke, "p"),
                  "shoot": (shoot, "k"), "flourish": (flourish, "b"), "dub": (dub, "b"), "kneel": (kneel, "n"),
-                 "putt": (putt, "q"), "shrunk": (shrunk, "r")}
+                 "putt": (putt, "q"), "shrunk": (shrunk, "r"),
+                 "mirror": (mirror, "p"), "petrify": (petrify, "q")}
 
 
 def main():
@@ -767,6 +843,8 @@ def main():
                                   "shoot": {"duration": SHOW_END, "draw": DRAW, "shot": SHOT, "blow": BLOW, "stow": STOW},
                                   "dub": {"duration": DUB_END, "halt": HALT, "taps": TAPS, "blows": BLOWS},
                                   "putt": {"duration": PUTT_END, "casts": CASTS, "zaps": ZAPS, "charge": CHARGE, "putt": PUTT},
+                                  "mirror": {"duration": MIRROR_END, "cast": CAST, "bounce": BOUNCE, "struck": STRUCK,
+                                             "creep": CREEP, "nudge": NUDGE, "crumble": CRUMBLE},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r", "w_k", "b_k")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)

@@ -18,6 +18,7 @@ import { Knighting } from './Knighting.jsx'
 import { PawnSmash } from './PawnSmash.jsx'
 import { QueenMeal } from './QueenMeal.jsx'
 import { QueenPutt } from './QueenPutt.jsx'
+import { StoneQueen } from './StoneQueen.jsx'
 import { palm } from './bodyParts.js'
 import { aimStaff, buildSpell, measureStaff, spellPose, staffDirection } from './spell.js'
 import { BOARD_SURFACE_Y, WALK_RATE } from './fightStage.js'
@@ -122,7 +123,7 @@ function StandardFight({ event, mode, onBlow, onComplete }) {
   )
 }
 
-const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash, shoot: BishopShot, dub: Knighting, putt: QueenPutt }
+const SIGNATURES = { eat: QueenMeal, duel: KnightDuel, smash: PawnSmash, shoot: BishopShot, dub: Knighting, putt: QueenPutt, mirror: StoneQueen }
 
 /**
  * Plays a capture on the board. A double-click, Space or Esc skips it. A signature fight or a

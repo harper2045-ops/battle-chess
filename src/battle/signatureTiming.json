@@ -70,6 +70,18 @@
     ],
     "putt": 7.1
   },
+  "mirror": {
+    "duration": 8.7,
+    "cast": 2.1,
+    "bounce": 2.4,
+    "struck": 2.75,
+    "creep": [
+      4.2,
+      4.8
+    ],
+    "nudge": 5.2,
+    "crumble": 6.4
+  },
   "hands": {
     "w_r": {
       "left": "bone_9",
