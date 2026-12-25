@@ -583,6 +583,11 @@ Decisions 6–8 are now in the game:
   PGN and credits. Choosing the option already in use does nothing (it used to restart).
 - **Promotion:** four portraits (`public/portraits/`), cut from the unarmed lineup sheets.
 - **Clocks:** every game is untimed; the clock code and components stay, unused on screen.
+- **Saved game** (2026-12-25, `src/game/savedGame.js`): every move, undo and new game is
+  kept in the browser, and a reload carries on from there. Only the moves are stored;
+  chess.js replays them, so undo and draws by repetition still work, and a damaged save
+  starts a fresh game. A fight cut off by a reload is not shown again, but its move counts.
+  Redo does not survive a reload. One game is kept per browser.
 - Frame rate: about 62 per second in a 1024 × 768 window on the user's Mac.
 
 ### Fights on the board (2026-12-24)
