@@ -40,6 +40,7 @@ import { EndCard } from './components/EndCard.jsx'
 import { GameMenu, MenuButton } from './components/GameMenu.jsx'
 import { formatMatchStatus, getMatchAlert, getWinner } from './game/matchAlert.js'
 import { PromotionPicker } from './components/PromotionPicker.jsx'
+import { isCrowning } from './battle/crowning.js'
 import { getPromotionOptions } from './game/promotion.js'
 import { clearedPresentationState } from './game/presentation.js'
 import { createPresentationGate } from './game/presentationGate.js'
@@ -291,8 +292,10 @@ export default function App() {
     const fightComes = fightsOn && (capture || chess.isCheckmate())
     if (fightComes) soundController.prepare()
     // With a fight on the board, the blow makes its own sound and the rest waits for it.
-    laterCue.current = fightComes && cue !== SOUND_KINDS.capture ? cue : null
-    if (!fightComes) playCue(cue)
+    // A check by a promoted pawn waits until he has changed.
+    const waits = fightComes || (isCrowning(move, fightsOn) && cue !== SOUND_KINDS.move)
+    laterCue.current = waits && cue !== SOUND_KINDS.capture ? cue : null
+    if (!waits) playCue(cue)
 
     updateScreen()
   }
@@ -612,10 +615,11 @@ export default function App() {
 
   const completeMove = useCallback((eventId) => {
     finishPresentation(eventId)
+    if (!chess.isCheckmate()) playLaterCue()
     setActiveMove((current) =>
       current?.id === eventId ? null : current,
     )
-  }, [finishPresentation])
+  }, [chess, finishPresentation, playLaterCue])
 
   const matchAlert = getMatchAlert({
     feedback,

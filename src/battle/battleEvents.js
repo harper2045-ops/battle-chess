@@ -53,8 +53,8 @@ export function createQuietMoveEvent(move, id = 0) {
     id,
     type: 'move',
     piece: {
-      // Promote visually on arrival — walk as the piece that will sit on `to`.
-      type: move.promotion ?? move.piece,
+      // A promoting pawn walks as a pawn; Crowning.jsx changes him on the last row.
+      type: move.piece,
       color: move.color,
     },
     from: move.from,

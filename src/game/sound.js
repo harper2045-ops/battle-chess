@@ -13,6 +13,8 @@ export const SOUND_KINDS = Object.freeze({
   capture: 'capture',
   check: 'check',
   gameOver: 'gameOver',
+  promotion: 'promotion',
+  promoted: 'promoted',
 })
 
 /** Fetches one battle recording. */
@@ -112,6 +114,14 @@ const RECIPES = {
     scheduleTone(audio, { frequency: 660, duration: 1.4, gain: 0.06 })
     scheduleTone(audio, { frequency: 1822, duration: 0.7, gain: 0.025 })
     scheduleTone(audio, { frequency: 3564, duration: 0.3, gain: 0.012 })
+  },
+  // Soft notes climbing with the light, then a chord as the new piece appears.
+  [SOUND_KINDS.promotion]: (audio) => {
+    [392, 494, 587, 784].forEach((frequency, step) =>
+      scheduleTone(audio, { frequency, start: step * 0.24, duration: 0.5, type: 'triangle', gain: 0.035 }))
+  },
+  [SOUND_KINDS.promoted]: (audio) => {
+    for (const frequency of [784, 988, 1175]) scheduleTone(audio, { frequency, duration: 1.3, gain: 0.03 })
   },
   [SOUND_KINDS.gameOver]: (audio) => {
     scheduleTone(audio, {
