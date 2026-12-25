@@ -82,6 +82,11 @@
     "nudge": 5.2,
     "crumble": 6.4
   },
+  "oath": {
+    "duration": 2.4,
+    "turned": 0.7,
+    "knelt": 1.25
+  },
   "hands": {
     "w_r": {
       "left": "bone_9",

@@ -14,11 +14,13 @@ import {
   quietMoveDuration,
   stepAside,
 } from '../battle/moveAnimation.js'
+import { isCrowning } from '../battle/crowning.js'
 import { unitKey } from '../battle/units.js'
 import { FantasyPiece } from './FantasyPiece.jsx'
 import { BoardStage } from './BoardStage.jsx'
 import { useBoardWood } from './useBoardWood.js'
 import { BoardFight } from './BoardFight.jsx'
+import { Crowning } from './Crowning.jsx'
 import { FightGuard } from './FightGuard.jsx'
 import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
 import {
@@ -387,6 +389,12 @@ function Scene({
   const fight = fightsOn ? activeCapture ?? mate : null
   const walker = activeMove ?? fight
 
+  // A promoting pawn walks or fights first; once he has arrived he is crowned.
+  const crowning = [activeCapture, activeMove].find((event) => isCrowning(event, fightsOn)) ?? null
+  const [arrived, setArrived] = useState(null)
+  const crowned = crowning && arrived === crowning.id ? crowning : null
+  const finish = crowning ? setArrived : null
+
   return (
     <>
       <Camera orientation={orientation} />
@@ -465,14 +473,14 @@ function Scene({
         )
       })}
 
-      {fight && (
+      {fight && !crowned && (
         <Suspense fallback={null}>
           <BoardFight
             key={fight.id}
             event={fight}
             mode={battleMode}
             onBlow={onBlow}
-            onComplete={fight === mate ? onMateFightComplete : onCaptureComplete}
+            onComplete={fight === mate ? onMateFightComplete : finish ?? onCaptureComplete}
           />
         </Suspense>
       )}
@@ -486,11 +494,24 @@ function Scene({
         />
       )}
 
-      {activeMove && !activeCapture && (
+      {crowned && (
+        <FightGuard key={crowned.id} onFail={() => (crowned === activeCapture ? onCaptureComplete : onMoveComplete)(crowned.id)}>
+          <Suspense fallback={null}>
+            <Crowning
+              event={crowned}
+              mode={battleMode}
+              onBlow={onBlow}
+              onComplete={crowned === activeCapture ? onCaptureComplete : onMoveComplete}
+            />
+          </Suspense>
+        </FightGuard>
+      )}
+
+      {activeMove && !activeCapture && !crowned && (
         <QuietMoveActors
           key={activeMove.id}
           event={activeMove}
-          onComplete={onMoveComplete}
+          onComplete={finish ?? onMoveComplete}
           reducedMotion={reducedMotion}
         />
       )}

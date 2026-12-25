@@ -106,10 +106,10 @@ describe('battle presentation events', () => {
     expect(createQuietMoveEvent(chess.move('exd5'))).toBeNull()
   })
 
-  it('uses the promoted piece type for quiet promotions', () => {
+  it('walks a promoting pawn as a pawn, and names the new piece', () => {
     const chess = new Chess('4k3/6P1/8/8/8/8/8/4K3 w - - 0 1')
     expect(createQuietMoveEvent(chess.move('g8=Q'))).toMatchObject({
-      piece: { type: 'q', color: 'w' },
+      piece: { type: 'p', color: 'w' },
       from: 'g7',
       to: 'g8',
       promotion: 'q',

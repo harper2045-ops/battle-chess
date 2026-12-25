@@ -26,6 +26,8 @@ on the squares. Play a friend at the same computer, or the computer itself.
   shoots the bishop. Three are new: the bishop knights a knight, then hammers him
   into the board, the queen shrinks the rook and putts him off the board, and a
   pawn's shield bounces the queen's spell back and turns her to stone.
+- **Promotion on the board:** the pawn reaches the last row, kneels in a column of
+  light and rises as the piece you chose.
 - **Battle speeds:** Normal, Fast, Fastest or Off. You can also skip any fight.
 - **Human vs Human or Human vs Bot**, playing either side, with Easy, Medium and
   Hard [Stockfish](https://stockfishchess.org/).

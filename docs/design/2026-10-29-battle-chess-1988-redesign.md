@@ -749,6 +749,19 @@ cheers.
 - A pawn that promotes by taking the queen plays it too, then becomes the new piece.
 - Sounds are existing ones: a laugh, a whoosh, the spell, a gasp, one quiet tap, rubble and a chuckle.
 
+### Promotion on the board (2026-12-25)
+
+The pawn used to walk to the last row already looking like the new piece. Now he walks or fights
+his way there as a pawn, turns round to his own army, kneels and looks up into a column of golden
+light; the piece he becomes rises out of it and turns to face the enemy. About 4 s.
+
+- `src/battle/crowning.js` is the timetable, `Crowning.jsx` and `crownLight.js` play it; motion:
+  `oath` in `make_signature_moves.py`. It follows the battle speed and is skipped like a fight.
+- With battles off or reduced motion there is no ceremony: he changes on arrival.
+- The bot waits for it, and a check bell or the fight with a mated king comes after the change.
+- Sounds are made on the spot like the check bell: a few soft climbing notes, then a chord.
+- Our own idea; how the 1988 game showed promotion is not confirmed by any source read.
+
 ### The queen's spell (2026-12-24)
 
 - She stops 0.95 of a square away (was 0.6) and casts: light gathers at the staff's crystal

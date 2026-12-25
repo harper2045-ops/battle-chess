@@ -139,6 +139,8 @@ describe('createSoundController', () => {
 
     const before = ctx.oscillators.length
     expect(sound.play(SOUND_KINDS.capture)).toBe(true)
+    expect(sound.play(SOUND_KINDS.promotion)).toBe(true)
+    expect(sound.play(SOUND_KINDS.promoted)).toBe(true)
     expect(ctx.oscillators.length).toBeGreaterThan(before)
   })
 

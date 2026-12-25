@@ -16,6 +16,7 @@ AssetFurnace's own retarget, like every other move:
   shrunk    the golem grabs at her, wonders at his hands, throws a tantrum and is hit
   mirror    the pawn hides behind his shield, peeks, pokes the statue and jumps when it breaks
   petrify   the queen laughs, casts, and freezes when her own spell comes back
+  oath      a promoted pawn turns round, kneels and bows his head (crowning.js)
 duel and limbless share one clock; so do smash and poke, shoot and flourish, dub and kneel, putt and shrunk, and mirror and petrify. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
@@ -807,11 +808,44 @@ def petrify(body):
                         hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
 
 
+# --- The pawn kneels to be promoted ---------------------------------------------------------
+
+TURNED, KNELT, OATH_END = 0.7, 1.25, 2.4
+
+OATH = {
+    0.0: {"yaw": 0, "look": 0, "nod": 0},
+    # The game turns him round; he steps with it.
+    0.12: {"rfoot": (-0.13, 0.09, 0.0)}, 0.28: {"rfoot": (-0.14, 0, 0.06), "lfoot": (0.13, 0, 0.0)},
+    0.42: {"lfoot": (0.13, 0.09, 0.0)}, 0.58: {"lfoot": (0.13, 0, 0.0)},
+    TURNED: {"hips": (0, -0.05, 0), "nod": -6},
+    # Down on one knee, spear planted beside him, head bowed.
+    KNELT: {"hips": (0, -0.42, -0.04), "lfoot": (0.13, 0, 0.30), "rfoot": (-0.13, 0.05, -0.42), "lean": 10, "nod": 32,
+            "right": (-0.42, 0.98, 0.26), "point": (0.0, 1.0, 0.05), "left": (0.26, 0.70, 0.34), "front": (0.2, 0.1, 1.0)},
+    1.6: {},
+    # Looks up into the light.
+    2.0: {"nod": -26, "lean": 0}, OATH_END: {},
+}
+
+
+def oath(body):
+    at = follow(OATH, MARCHER)
+    for t in np.arange(0, OATH_END + 1e-6, 1 / FPS):
+        k = at(t)
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(ROUND_SHIELD, k["front"], -Y), grip(SPEAR, k["point"], X)]
+        down = np.clip((t - TURNED) / (KNELT - TURNED), 0, 1)
+        # The foot behind him stands on its toes.
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns,
+                        foot_turn=(np.eye(3), turn(X, 65 * down)))
+
+
 CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, "n"), "limbless": (limbless, "n"),
                  "smash": (smash, "r"), "poke": (poke, "p"),
                  "shoot": (shoot, "k"), "flourish": (flourish, "b"), "dub": (dub, "b"), "kneel": (kneel, "n"),
                  "putt": (putt, "q"), "shrunk": (shrunk, "r"),
-                 "mirror": (mirror, "p"), "petrify": (petrify, "q")}
+                 "mirror": (mirror, "p"), "petrify": (petrify, "q"),
+                 "oath": (oath, "p")}
 
 
 def main():
@@ -845,6 +879,7 @@ def main():
                                   "putt": {"duration": PUTT_END, "casts": CASTS, "zaps": ZAPS, "charge": CHARGE, "putt": PUTT},
                                   "mirror": {"duration": MIRROR_END, "cast": CAST, "bounce": BOUNCE, "struck": STRUCK,
                                              "creep": CREEP, "nudge": NUDGE, "crumble": CRUMBLE},
+                                  "oath": {"duration": OATH_END, "turned": TURNED, "knelt": KNELT},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r", "w_k", "b_k")}}, indent=2) + "\n")
     sys.exit(1 if failed else 0)
