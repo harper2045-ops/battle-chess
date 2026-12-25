@@ -9,7 +9,7 @@ const MODES = [['human', 'Human vs Human'], ['bot', 'Human vs Bot']]
 const COLORS = [['w', 'White'], ['b', 'Black']]
 const DIFFICULTIES = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]
 const BATTLES = [['full', 'Full'], ['short', 'Short'], ['off', 'Off']]
-const SOUND = [[true, 'On'], [false, 'Off']]
+const ON_OFF = [[true, 'On'], [false, 'Off']]
 
 /** The one control on the play screen. It fades while nobody touches anything. */
 export function MenuButton({ onClick }) {
@@ -122,8 +122,14 @@ export function GameMenu({ settings, actions, history, copyStatus, onClose }) {
       <Choice
         label="Sound"
         onChange={actions.setSound}
-        options={SOUND}
+        options={ON_OFF}
         value={settings.sound}
+      />
+      <Choice
+        label="Music"
+        onChange={actions.setMusic}
+        options={ON_OFF}
+        value={settings.music}
       />
 
       <details className="menu-history">

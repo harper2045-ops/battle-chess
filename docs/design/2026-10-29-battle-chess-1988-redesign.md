@@ -699,12 +699,15 @@ These four are all the one-off fights the sources describe. Any more would be ou
 
 ## Audio pipeline (from the user's local setup)
 
-- **Music: YuE2-3B in ComfyUI** (`~/ComfyUI`, checkpoint
-  `checkpoints/yue2_3b_bf16.safetensors`, start ComfyUI with `--gpu-only`; runner
-  template `~/hypit-ai/studio-project/productions/jaguar/music_test/run_comfy.py`).
-  For beds, put "English" and "instrumental, no vocals" in the style or it sings.
-  Tracks: menu theme, quiet in-game bed (must not distract), short battle stinger
-  loop, victory, defeat.
+- **Music: Stable Audio 3 medium**, on the processor (changed from YuE2-3B in ComfyUI, which
+  needs the graphics chip). `scripts/assets/make_music.py` makes three takes of each track
+  and `pick_music.py` picks, fades and levels them into `public/audio/music/`.
+  - Tracks: menu theme, two quiet tracks that take turns during play, victory, defeat.
+    There is no separate battle music: the play music drops during a fight instead.
+  - `src/game/music.js` fades between scenes and starts at the first click, as browsers
+    require. Defeat plays only when the computer wins; a draw ends in silence.
+  - The menu has its own Music On/Off beside Sound. Music starts on, except for players who
+    had already turned sound off.
 - **Voices: Fish Audio Drama 3** (`~/drama3-mlx`, 4-bit, temperature 1.1,
   top_p 0.9) for short battle cries, death grunts and a few king lines. Don't run it
   at the same time as other big models.

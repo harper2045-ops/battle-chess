@@ -5,7 +5,7 @@ export const CREDITS_SECTIONS = [
   {
     id: 'generated-armies',
     heading: 'The two armies — made for Battle Chess',
-    body: 'The ivory and dark-steel armies, their weapons and their moves were generated for this game on a local Mac: pictures with Qwen-Image, 3D models with Pixal3D (white army) and Tencent Hunyuan3D 2.1 (black army and all weapons), skeletons with SkinTokens and moves with Kimodo, through AssetFurnace. Battle sounds were made with Stable Audio 3 by Stability AI.',
+    body: 'The ivory and dark-steel armies, their weapons and their moves were generated for this game on a local Mac: pictures with Qwen-Image, 3D models with Pixal3D (white army) and Tencent Hunyuan3D 2.1 (black army and all weapons), skeletons with SkinTokens and moves with Kimodo, through AssetFurnace. Battle sounds and music were made with Stable Audio 3 by Stability AI.',
     links: [
       {
         label: 'Tencent Hunyuan3D 2.1',

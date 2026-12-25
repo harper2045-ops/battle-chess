@@ -33,9 +33,11 @@ import { copyPgn, createPgnFilename, getGamePgn } from './game/pgn.js'
 import { isBotTurn } from './game/player.js'
 import { createClockController } from './game/clock.js'
 import { useGameClock } from './hooks/useGameClock.js'
+import { useMusic } from './hooks/useMusic.js'
+import { musicScene, readMusicOn } from './game/music.js'
 import { EndCard } from './components/EndCard.jsx'
 import { GameMenu, MenuButton } from './components/GameMenu.jsx'
-import { formatMatchStatus, getMatchAlert } from './game/matchAlert.js'
+import { formatMatchStatus, getMatchAlert, getWinner } from './game/matchAlert.js'
 import { PromotionPicker } from './components/PromotionPicker.jsx'
 import { getPromotionOptions } from './game/promotion.js'
 import { clearedPresentationState } from './game/presentation.js'
@@ -111,12 +113,18 @@ export default function App() {
     setLegalMoves([])
   }, [])
 
+  // With music on, a win or loss has its own piece instead of the short game-over cue.
+  const playCue = useCallback((cue) => {
+    if (cue === SOUND_KINDS.gameOver && !chess.isDraw() && readMusicOn(globalThis.localStorage ?? null)) return
+    soundController.play(cue)
+  }, [chess, soundController])
+
   // Check bell or game-over cue held back until the fight is over.
   const laterCue = useRef(null)
   const playLaterCue = useCallback(() => {
-    if (laterCue.current) soundController.play(laterCue.current)
+    if (laterCue.current) playCue(laterCue.current)
     laterCue.current = null
-  }, [soundController])
+  }, [playCue])
   const playBlow = useCallback(
     (kind = SOUND_KINDS.capture) => soundController.play(kind),
     [soundController],
@@ -160,8 +168,8 @@ export default function App() {
   const onClockTimeout = useCallback(() => {
     invalidateBotMove()
     clearPresentationState()
-    soundController.play(SOUND_KINDS.gameOver)
-  }, [clearPresentationState, invalidateBotMove, soundController])
+    playCue(SOUND_KINDS.gameOver)
+  }, [clearPresentationState, invalidateBotMove, playCue])
 
   const {
     matchResult,
@@ -266,7 +274,7 @@ export default function App() {
     if (fightComes) soundController.prepare()
     // With a fight on the board, the blow makes its own sound and the rest waits for it.
     laterCue.current = fightComes && cue !== SOUND_KINDS.capture ? cue : null
-    if (!fightComes) soundController.play(cue)
+    if (!fightComes) playCue(cue)
 
     updateScreen()
   }
@@ -615,6 +623,18 @@ export default function App() {
     playLaterCue()
   }, [fen, playLaterCue])
 
+  const [musicOn, setMusicOn] = useMusic(
+    musicScene({
+      menuOpen,
+      gameOver,
+      fighting: animating || Boolean(mateFight),
+      winner: getWinner({ feedback, matchResult, turn: chess.turn() }),
+      mode,
+      playerColor,
+    }),
+    Boolean(activeCapture || mateFight),
+  )
+
   const startNewGame = () => {
     setMenuOpen(false)
     resetGame()
@@ -692,6 +712,7 @@ export default function App() {
               setBattleMode(value)
               persistSettings({ battles: value })
             },
+            setMusic: setMusicOn,
             setSound: (on) => setSoundMuted(soundController.setMuted(!on)),
             copyPgn: copyGamePgn,
             downloadPgn: downloadGamePgn,
@@ -705,6 +726,7 @@ export default function App() {
             difficulty,
             battles: battleMode,
             sound: !soundMuted,
+            music: musicOn,
             reducedMotion,
           }}
         />

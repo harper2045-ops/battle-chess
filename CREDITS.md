@@ -11,7 +11,7 @@ Mac through AssetFurnace:
 - Black army and all weapons 3D: [Tencent Hunyuan3D 2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1)
   (Tencent Hunyuan 3D 2.1 Community License)
 - Skeletons: SkinTokens; moves: Kimodo presets
-- Battle sounds (`public/audio/battle/`): Stable Audio 3 by Stability AI
+- Battle sounds and music (`public/audio/`): Stable Audio 3 by Stability AI
 
 How they were made: `docs/design/2026-10-29-battle-chess-1988-redesign.md` and
 `scripts/assets/`.
