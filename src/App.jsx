@@ -58,6 +58,7 @@ import {
   readSettings,
   writeSettings,
 } from './game/settings.js'
+import { restoreSavedGame, writeSavedGame } from './game/savedGame.js'
 import './play-screen.css'
 
 const depthMap = {
@@ -78,7 +79,11 @@ export default function App() {
     ),
     [settingsStorage],
   )
-  const chess = useMemo(() => new Chess(), [])
+  const chess = useMemo(() => {
+    const game = new Chess()
+    restoreSavedGame(settingsStorage, game)
+    return game
+  }, [settingsStorage])
   const historyController = useMemo(
     () => createHistoryController(chess),
     [chess],
@@ -105,7 +110,10 @@ export default function App() {
   const [copyStatus, setCopyStatus] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   // The mated position whose last fight has been shown, so it plays once.
-  const [foughtFen, setFoughtFen] = useState(null)
+  // A game that was already over when the page opened goes straight to its end card.
+  const [foughtFen, setFoughtFen] = useState(() =>
+    chess.isCheckmate() ? chess.fen() : null,
+  )
   const [pendingPromotion, setPendingPromotion] = useState(null)
   const soundController = useMemo(() => createSoundController(), [])
   const [soundMuted, setSoundMuted] = useState(() => soundController.isMuted())
@@ -187,6 +195,13 @@ export default function App() {
   const lastMove = getLastMove(verboseHistory)
   const history = chess.history()
   const feedback = getPositionFeedback(chess)
+  const movesPlayed = history.join(' ')
+
+  // Every move, undo and new game is saved at once, so a refresh loses nothing.
+  useEffect(() => {
+    writeSavedGame(settingsStorage, chess.history())
+  }, [chess, movesPlayed, settingsStorage])
+
   const matchFeedback = matchResult ? 'timeout' : feedback
 
   useEffect(
@@ -358,7 +373,7 @@ export default function App() {
     scheduleBotMove()
   }
 
-  // Restored bot + Black: White (bot) moves first after reload.
+  // After a reload it may be the bot's turn: a new game as Black, or a saved one.
   useEffect(() => {
     if (
       isBotTurn(

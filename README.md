@@ -31,6 +31,8 @@ on the squares. Play a friend at the same computer, or the computer itself.
 - **Sound and music**, each with its own switch.
 - **Undo, redo, flip board**, and copy or download the game as PGN (the standard
   text format for chess games).
+- **Your game is kept:** refresh or close the tab, and the game in progress is there
+  when you come back in the same browser.
 - **Reduced motion:** if your system asks for it, fights stay off.
 - **Keeps going when something can't load:** a missing figure becomes a plain
   chess piece, and a missing computer opponent offers a Try again button.
