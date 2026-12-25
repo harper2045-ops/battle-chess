@@ -2,48 +2,79 @@
 
 Real chess underneath. A cinematic war game on top.
 
-Battle Chess is a full rules-legal chess game rendered on a wooden 3D
-chessboard, with animated fantasy armies, capture "battle report" events,
-and an optional Stockfish opponent.
+Battle Chess is a full rules-legal chess game for the browser, inspired by
+Interplay's 1988 *Battle Chess*. Two medieval fantasy armies walk across a
+wooden 3D board, and when one piece takes another they fight it out right there
+on the squares. Play a friend at the same computer, or the computer itself.
 
 ## Features
 
-- Mac Chess inspired board with maple and walnut grain, a mitred wood frame,
-  inlaid coordinates, soft contact shadows, and a charcoal tabletop.
-- Human vs Human and Human vs Bot play, with Easy / Medium / Hard Stockfish
-  difficulty.
-- Legal move generation and game state via [chess.js](https://github.com/jhlywa/chess.js).
-- Animated 3D board with King’s Gambit **Ivory Kingdom** fantasy pieces
-  (see [`CREDITS.md`](./CREDITS.md)), built with
-  [react-three-fiber](https://github.com/pmndrs/react-three-fiber) and
-  [drei](https://github.com/pmndrs/drei).
-- Structured battle events (captures, check, checkmate) that drive banners
-  and capture animations without touching chess logic.
-- Chess clocks with multiple time controls (untimed, 1+0, 3+2, 5+0, 10+0).
-- Undo / redo, board flip, and PGN copy/download.
+- **Full-screen board** in maple and walnut, seen from one fixed angle. The only
+  control on screen is a small menu button that fades when you leave it alone.
+- **Two animated armies:** ivory with blue against dark steel with red. The
+  pieces walk to their squares, and the rooks are stone golems.
+- **Fights on the board for every capture.** Each kind of piece has its own way
+  of winning, and checkmate ends with a fight against the king.
+- **Four special fights** from the 1988 game: the rook eats the queen, the rook
+  smashes the pawn, a knight takes another knight apart, and the king shoots the
+  bishop.
+- **Battle speeds:** Normal, Fast, Fastest or Off. You can also skip any fight.
+- **Human vs Human or Human vs Bot**, playing either side, with Easy, Medium and
+  Hard [Stockfish](https://stockfishchess.org/).
+- **Sound and music**, each with its own switch.
+- **Undo, redo, flip board**, and copy or download the game as PGN (the standard
+  text format for chess games).
+- **Reduced motion:** if your system asks for it, fights stay off.
+- **Keeps going when something can't load:** a missing figure becomes a plain
+  chess piece, and a missing computer opponent offers a Try again button.
 
-## Architecture
-
-- `chess.js` is the single source of truth for chess state and legality.
-- Stockfish (`src/engine/stockfishEngine.js`) only selects moves — it never
-  owns game state.
-- Presentation and animation (`src/components/`) never determine chess
-  outcomes; they react to structured events emitted from
-  `src/battle/battleEvents.js`.
-- Game orchestration lives in small, testable modules under `src/game/`
-  (board orientation, clocks, history/undo-redo, PGN export, player turn
-  logic) and thin hooks under `src/hooks/`, keeping `App.jsx` focused on
-  wiring rather than logic.
-
-See `AGENTS.md` for the full set of project rules for contributors
-(human or agent).
+It is designed for desktop browsers. Touch input works, but there is no phone
+layout yet. Games have no clock.
 
 ## Getting started
+
+You need [Node.js](https://nodejs.org/) 20.19 or later in the 20 series, or
+22.12 or later.
 
 ```bash
 npm install
 npm run dev
 ```
+
+Then open the address it prints, usually <http://localhost:5173>.
+
+## Controls
+
+Click a piece, then click where it should go. Everything else is in the menu.
+
+| Key | What it does |
+|---|---|
+| Ctrl or ⌘ + Z | Undo |
+| Ctrl or ⌘ + Y | Redo |
+| F | Flip the board |
+| Esc | Clear the selected piece |
+| Space, Esc or double-click | Skip a fight |
+
+## Architecture
+
+- `chess.js` is the single source of truth for chess state and legality.
+- Stockfish (`src/engine/stockfishEngine.js`) only selects moves. It never owns
+  game state, and its reply waits until the fight on the board is over.
+- Moves become structured events (`src/battle/battleEvents.js`). The 3D side
+  reacts to them and never decides a chess outcome.
+- Each fight is a timetable worked out by plain, tested functions in
+  `src/battle/`. The components in `src/components/` play it on the board, using
+  [react-three-fiber](https://github.com/pmndrs/react-three-fiber) and
+  [drei](https://github.com/pmndrs/drei).
+- `BoardFight.jsx` picks the fight: a special one if the pair has one, otherwise
+  the attacker's own. `FightGuard.jsx` falls back to a simpler fight, or none,
+  if one breaks.
+- Game logic such as history, settings, sound and PGN lives in small modules
+  under `src/game/`, with thin hooks under `src/hooks/`.
+
+The [design document](./docs/design/2026-10-29-battle-chess-1988-redesign.md)
+records the decisions and how each part was built. [`AGENTS.md`](./AGENTS.md)
+has the project rules for contributors, human or agent.
 
 ## Scripts
 
@@ -55,3 +86,16 @@ npm run dev
 
 Before finishing any change, run lint, build, and test, and fix any
 failures.
+
+The Python scripts in `scripts/assets/` made the models, moves, sounds and
+music. You don't need them to play or to work on the game: the finished files
+are in `public/`.
+
+## Credits and licences
+
+The armies, sounds and music were generated for this game. See
+[`CREDITS.md`](./CREDITS.md) for the tools and earlier artwork.
+
+The black army and all the weapons were made with Tencent Hunyuan3D 2.1. Its
+community licence does not cover the European Union, the United Kingdom or South
+Korea, so check it before publishing the game there.
