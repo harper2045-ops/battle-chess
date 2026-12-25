@@ -741,9 +741,13 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
     require. Defeat plays only when the computer wins; a draw ends in silence.
   - The menu has its own Music On/Off beside Sound. Music starts on, except for players who
     had already turned sound off.
-- **Voices: Fish Audio Drama 3** (`~/drama3-mlx`, 4-bit, temperature 1.1,
-  top_p 0.9) for short battle cries, death grunts and a few king lines. Don't run it
-  at the same time as other big models.
+- **Voices: Stable Audio 3 medium**, on the processor (changed 2026-12-24 from Fish Audio
+  Drama 3, whose files are no longer on this Mac). Wordless and small: grunts,
+  chuckles and sighs, plus the bishop's blessing, the golem's grumble and the king's yawn. Two per
+  fight, one joke and one reaction, well under the blows (the user found a first version with
+  shouts and death screams too much). Every piece has its own voice, shared by both armies. Only the everyday
+  fights use them. `scripts/assets/make_voices.py` makes five takes each, `pick_voices.py` picks and
+  levels them. Cues are written as `winner:hurt` / `loser:die` in `make_brawls.py`.
 - **SFX: Stable Audio 3 medium** (`~/stable-audio-3/src/.venv`), run on the processor, not
   the graphics chip: 18 sounds, four takes each, about 20 minutes.
   `scripts/assets/make_sounds.py` makes the takes; `pick_sounds.py` picks, trims and

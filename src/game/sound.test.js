@@ -165,6 +165,8 @@ describe('createSoundController', () => {
     })
     const sound = createSoundController({ storage: memoryStorage(), createContext: () => ctx, loadSample })
 
+    expect(sound.play('p_hurt')).toBe(false) // a cry is never replaced by a blow
+    expect(ctx.oscillators).toEqual([])
     expect(sound.play('sword')).toBe(true)
     expect(started).toEqual([])
     expect(ctx.oscillators.length).toBeGreaterThan(0)
@@ -176,6 +178,8 @@ describe('createSoundController', () => {
 
     expect(sound.play('sword')).toBe(true)
     expect(started).toEqual(['sword'])
+    expect(sound.play('p_hurt')).toBe(true)
+    expect(started).toEqual(['sword', 'p_hurt'])
     const before = ctx.oscillators.length
     expect(sound.play('burp')).toBe(true)
     expect(ctx.oscillators.length).toBeGreaterThan(before)

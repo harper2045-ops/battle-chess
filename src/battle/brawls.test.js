@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { brawlPose, hasBrawl, planBrawl } from './brawls.js'
-import { BATTLE_SOUNDS } from './battleSounds.js'
+import { BATTLE_SOUNDS, BATTLE_VOICES } from './battleSounds.js'
 import timing from './brawlTiming.json'
 import { squareToWorld } from './captureAnimation.js'
 import { signatureFor } from './signatures.js'
@@ -79,12 +79,25 @@ describe('brawls', () => {
   it('plays known sounds inside the fight, and golems fall like rubble', () => {
     for (const type of 'pnbrk') {
       const plan = planBrawl(capture(type, 'r'), { mode: 'short' })
-      expect(plan.cues.at(-1).sound).toBe('rubble')
+      expect(plan.cues.map(({ sound }) => sound)).toContain('rubble')
       for (const { at, sound } of plan.cues) {
-        expect(BATTLE_SOUNDS).toContain(sound)
+        expect([...BATTLE_SOUNDS, ...BATTLE_VOICES]).toContain(sound)
         expect(at).toBeGreaterThan(plan.brawlAt)
         expect(at).toBeLessThan(plan.settleAt)
       }
+    }
+  })
+
+  it('gives each fighter its own voice', () => {
+    const sounds = planBrawl(capture('p', 'q')).cues.map(({ sound }) => sound)
+    expect(sounds).toContain('q_laugh')
+    expect(sounds).toContain('q_hurt')
+  })
+
+  it('keeps it to two cries a fight', () => {
+    for (const type of 'pnbrk') {
+      const cries = planBrawl(capture(type)).cues.filter(({ sound }) => BATTLE_VOICES.includes(sound))
+      expect(cries, type).toHaveLength(2)
     }
   })
 

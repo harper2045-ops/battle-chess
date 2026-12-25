@@ -1,4 +1,5 @@
 import takes from './battleSounds.json'
+import voices from './battleVoices.json'
 
 /**
  * Which recording goes with which moment of a fight. battleSounds.json is written by
@@ -6,6 +7,12 @@ import takes from './battleSounds.json'
  * impact comes, so it can start that much early and land on the blow.
  */
 export const BATTLE_SOUNDS = Object.freeze(Object.keys(takes))
+
+/**
+ * The fighters' cries, `<piece>_<cry>`, written by scripts/assets/pick_voices.py. Each starts
+ * on its cue. Without its recording a cry stays silent.
+ */
+export const BATTLE_VOICES = Object.freeze(Object.keys(voices))
 
 export const BLOW_SOUND = Object.freeze({
   p: 'spear', n: 'sword', b: 'mace', r: 'stone', q: 'spell', k: 'greatsword',

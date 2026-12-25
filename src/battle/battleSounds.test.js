@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { BATTLE_SOUNDS, BLOW_SOUND, FALL_SOUND, scheduleCues } from './battleSounds.js'
+import { BATTLE_SOUNDS, BATTLE_VOICES, BLOW_SOUND, FALL_SOUND, scheduleCues } from './battleSounds.js'
 import takes from './battleSounds.json'
 import { planBattle } from './planBattle.js'
 import { planDuel, planMeal, planShooting, planSmash } from './signatures.js'
@@ -20,7 +20,7 @@ describe('battle sounds', () => {
       expect(BATTLE_SOUNDS).toContain(BLOW_SOUND[type])
       expect(BATTLE_SOUNDS).toContain(FALL_SOUND[type])
     }
-    for (const name of BATTLE_SOUNDS) expect(existsSync(`public/audio/battle/${name}.mp3`), name).toBe(true)
+    for (const name of [...BATTLE_SOUNDS, ...BATTLE_VOICES]) expect(existsSync(`public/audio/battle/${name}.mp3`), name).toBe(true)
   })
 
   it.each(['full', 'short', 'fastest'])('gives every fight known sounds that fall inside it (%s)', (mode) => {

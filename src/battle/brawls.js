@@ -42,7 +42,7 @@ export function planBrawl(event, { mode = 'full' } = {}) {
     brawlAt,
     cues: story.cues.map(([seconds, sound]) => ({
       at: at(seconds),
-      sound: sound === 'down' ? FALL_SOUND[event.defender.type] : sound,
+      sound: soundFor(sound, event),
     })),
     // Gone just before the winner walks over the square.
     sinkAt: settleAt - SINK_TIME / speed,
@@ -53,6 +53,14 @@ export function planBrawl(event, { mode = 'full' } = {}) {
       defender: event.defender.color === 'b' ? Math.PI : 0,
     },
   }
+}
+
+/** "winner:hurt" becomes that piece's own cry, "down" the loser's own fall. */
+function soundFor(sound, event) {
+  if (sound === 'down') return FALL_SOUND[event.defender.type]
+  const [who, cry] = sound.split(':')
+  if (!cry) return sound
+  return `${(who === 'winner' ? event.attacker : event.defender).type}_${cry}`
 }
 
 /** Winner: action, position, yaw. Loser: action, yaw and `sunk` (0 on the board, 1 gone). */

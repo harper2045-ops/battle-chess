@@ -4,7 +4,7 @@
  * Mute preference persists in localStorage; presentation never affects chess.
  */
 
-import { BATTLE_SOUNDS } from '../battle/battleSounds.js'
+import { BATTLE_SOUNDS, BATTLE_VOICES } from '../battle/battleSounds.js'
 
 export const SOUND_STORAGE_KEY = 'battle-chess-sound-muted'
 
@@ -189,11 +189,11 @@ export function createSoundController(options = {}) {
       if (muted) return Promise.resolve()
       const audio = ensureContext()
       if (!audio) return Promise.resolve()
-      loading ??= Promise.all(BATTLE_SOUNDS.map(async (name) => {
+      loading ??= Promise.all([...BATTLE_SOUNDS, ...BATTLE_VOICES].map(async (name) => {
         try {
           samples.set(name, await audio.decodeAudioData(await loadSample(name)))
         } catch {
-          // Missing or unreadable: play() falls back to the made-up blow.
+          // Missing or unreadable: play() falls back to the made-up blow, or to silence for a voice.
         }
       }))
       return loading
@@ -212,8 +212,10 @@ export function createSoundController(options = {}) {
     /** @param {keyof typeof SOUND_KINDS | string} kind */
     play(kind) {
       if (muted) return false
-      const recipe = RECIPES[kind] ?? (BATTLE_SOUNDS.includes(kind) ? RECIPES.capture : null)
-      if (!recipe) return false
+      const voice = BATTLE_VOICES.includes(kind)
+      if (voice && !samples.has(kind)) return false
+      const recipe = voice ? null : RECIPES[kind] ?? (BATTLE_SOUNDS.includes(kind) ? RECIPES.capture : null)
+      if (!recipe && !voice) return false
       const audio = ensureContext()
       if (!audio) return false
       try {
