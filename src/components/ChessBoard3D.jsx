@@ -1,6 +1,5 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
 import {
   captureDuration,
   getCaptureActions,
@@ -13,17 +12,22 @@ import {
   getQuietMovePose,
   getQuietMoveYaw,
   quietMoveDuration,
+  stepAside,
 } from '../battle/moveAnimation.js'
 import { FantasyPiece } from './FantasyPiece.jsx'
+import { BoardStage } from './BoardStage.jsx'
+import { useBoardWood } from './useBoardWood.js'
+import { BoardFight } from './BoardFight.jsx'
+import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
 import {
   isLastMoveSquare,
   squareHighlightColor,
 } from '../game/lastMove.js'
-import {
-  detectCoarsePointer,
-  getOrbitTouches,
-  getSquareHitHeight,
-} from '../game/boardInput.js'
+import { getBoardCamera } from '../game/boardCamera.js'
+import { detectCoarsePointer, getSquareHitHeight } from '../game/boardInput.js'
+
+/** Shared, so an unmoved piece keeps the same props. */
+const NO_OFFSET = [0, 0]
 
 const pieceNames = {
   p: 'Pawn',
@@ -186,15 +190,18 @@ function Piece({ piece, selected = false, action = 'idle', yaw }) {
   )
 }
 
+/** The single fixed view, refitted whenever the window changes shape. */
 function Camera({ orientation }) {
-  const { camera, invalidate } = useThree()
+  const { camera, invalidate, size } = useThree()
 
-  useEffect(() => {
-    camera.position.set(0, 8.4, orientation === 'w' ? 8.8 : -8.8)
-    camera.lookAt(0, 0, 0)
+  useLayoutEffect(() => {
+    const view = getBoardCamera({ aspect: size.width / size.height, orientation })
+    camera.fov = view.fov
+    camera.position.set(...view.position)
+    camera.lookAt(...view.target)
     camera.updateProjectionMatrix()
     invalidate()
-  }, [camera, invalidate, orientation])
+  }, [camera, invalidate, orientation, size.width, size.height])
 
   return null
 }
@@ -330,6 +337,18 @@ function QuietMoveActors({ event, onComplete, reducedMotion }) {
   )
 }
 
+/** Shuffles a standing piece out of a walker's way, and back once it has passed. */
+function StepAside({ offset, children }) {
+  const group = useRef()
+  useFrame((_, delta) => {
+    const ease = 1 - Math.exp(-Math.min(delta, 0.1) * 6)
+    const { position } = group.current
+    position.x += (offset[0] - position.x) * ease
+    position.z += (offset[1] - position.z) * ease
+  })
+  return <group ref={group}>{children}</group>
+}
+
 function Scene({
   board,
   orientation,
@@ -340,27 +359,31 @@ function Scene({
   activeMove,
   disabled,
   onSquareClick,
+  onBlow,
   onCaptureComplete,
   onMoveComplete,
   reducedMotion,
   coarsePointer,
+  battleMode,
+  checkedSquare,
+  turnGlow,
+  mateFight,
+  onMateFightComplete,
 }) {
   const legal = useMemo(() => new Set(legalMoves), [legalMoves])
-  const orbitTouches = useMemo(
-    () => getOrbitTouches(coarsePointer),
-    [coarsePointer],
-  )
   const hitHeight = getSquareHitHeight(coarsePointer)
+  const textures = useBoardWood()
+
+  const animating = Boolean(activeCapture || activeMove)
+  const fightsOn = battleMode !== 'off' && !reducedMotion
+  const mate = mateFight && !animating ? mateFight : null
+  const fight = fightsOn ? activeCapture ?? mate : null
+  const walker = activeMove ?? fight
 
   return (
     <>
       <Camera orientation={orientation} />
-      <ambientLight intensity={1.35} />
-      <directionalLight position={[2, 9, 5]} intensity={2.2} />
-      <mesh position-y={-0.22}>
-        <boxGeometry args={[8.6, 0.38, 8.6]} />
-        <meshStandardMaterial color="#291e19" roughness={0.78} />
-      </mesh>
+      <BoardStage textures={textures} orientation={orientation} />
 
       {board.flat().map(({ piece, square }) => {
         const [x, , z] = squareToWorld(square)
@@ -371,9 +394,10 @@ function Scene({
         const isLastMove = isLastMoveSquare(lastMove, square)
         const isDark = (file + rank) % 2 === 0
         const hideCommittedAttacker =
-          activeCapture &&
-          square === activeCapture.to &&
-          piece?.color === activeCapture.attacker.color
+          (activeCapture &&
+            square === activeCapture.to &&
+            piece?.color === activeCapture.attacker.color) ||
+          (mate && (square === mate.from || square === mate.to))
         const hideQuietMover =
           activeMove &&
           piece?.color === activeMove.piece.color &&
@@ -390,25 +414,26 @@ function Scene({
               event.stopPropagation()
               if (!disabled) onSquareClick(square)
             }}
-            onPointerDown={(event) => {
-              // Keep R3F from treating the tap as a drag start competing with OrbitControls.
-              if (event.pointerType === 'touch') event.stopPropagation()
-            }}
           >
             <mesh position-y={-0.02}>
-              <boxGeometry args={[0.99, 0.12, 0.99]} />
+              <boxGeometry args={[1, 0.12, 1]} />
               <meshStandardMaterial
-                color={squareHighlightColor({
-                  isSelected,
-                  isLegal,
-                  isLastMove,
-                  isDark,
-                })}
-                roughness={0.7}
-                emissive={isLastMove && !isSelected && !isLegal ? '#6a5418' : '#000000'}
-                emissiveIntensity={isLastMove && !isSelected && !isLegal ? 0.22 : 0}
+                map={isDark ? textures.walnut : textures.maple}
+                roughness={0.36}
+                metalness={0.02}
               />
             </mesh>
+            {(isSelected || isLegal || isLastMove) && (
+              <mesh position-y={0.043} rotation-x={-Math.PI / 2}>
+                <planeGeometry args={[0.985, 0.985]} />
+                <meshBasicMaterial
+                  color={squareHighlightColor({ isSelected, isLegal, isLastMove, isDark })}
+                  transparent
+                  opacity={isSelected ? 0.58 : isLegal ? 0.32 : 0.26}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
             {coarsePointer ? (
               <mesh position-y={hitHeight / 2} visible={false}>
                 <boxGeometry args={[0.99, hitHeight, 0.99]} />
@@ -421,13 +446,31 @@ function Scene({
               </mesh>
             )}
             {piece && !hideCommittedAttacker && !hideQuietMover && (
-              <Piece piece={piece} selected={isSelected} />
+              <StepAside offset={walker ? stepAside(square, walker.from, walker.to) : NO_OFFSET}>
+                <mesh position={[0.04, 0.046, 0.05]} rotation-x={-Math.PI / 2}>
+                  <planeGeometry args={[0.9, 0.9]} />
+                  <meshBasicMaterial map={textures.shadow} transparent opacity={0.56} depthWrite={false} />
+                </mesh>
+                <Piece piece={piece} selected={isSelected} />
+              </StepAside>
             )}
           </group>
         )
       })}
 
-      {activeCapture && (
+      {fight && (
+        <Suspense fallback={null}>
+          <BoardFight
+            key={fight.id}
+            event={fight}
+            mode={battleMode}
+            onBlow={onBlow}
+            onComplete={fight === mate ? onMateFightComplete : onCaptureComplete}
+          />
+        </Suspense>
+      )}
+
+      {activeCapture && !fightsOn && (
         <CaptureActors
           key={activeCapture.id}
           event={activeCapture}
@@ -445,14 +488,10 @@ function Scene({
         />
       )}
 
-      <OrbitControls
-        enablePan={false}
-        minDistance={7}
-        maxDistance={13}
-        minPolarAngle={0.55}
-        maxPolarAngle={1.25}
-        touches={orbitTouches}
-      />
+      {checkedSquare && !animating && !mate && (
+        <CheckGlow square={checkedSquare} reducedMotion={reducedMotion} />
+      )}
+      {turnGlow && !animating && <TurnGlow color={turnGlow} />}
     </>
   )
 }
@@ -468,8 +507,14 @@ export function ChessBoard3D({
   disabled,
   feedback,
   onSquareClick,
+  onBlow,
   onCaptureComplete,
   onMoveComplete,
+  battleMode = 'full',
+  checkedSquare = null,
+  turnGlow = null,
+  mateFight = null,
+  onMateFightComplete,
 }) {
   const reducedMotion = useReducedMotion()
   const coarsePointer = useCoarsePointer()
@@ -477,13 +522,13 @@ export function ChessBoard3D({
 
   return (
     <div
-      className={`chess-board-3d chess-board-3d--${feedback}${activeCapture ? ' chess-board-3d--battle' : ''}${coarsePointer ? ' chess-board-3d--coarse' : ''}`}
+      className={`chess-board-3d chess-board-3d--${feedback}${coarsePointer ? ' chess-board-3d--coarse' : ''}`}
     >
       <Canvas
         aria-label="Interactive 3D chess board"
         camera={{ fov: 42, near: 0.1, far: 100 }}
-        dpr={1}
-        frameloop={animating ? 'always' : 'demand'}
+        dpr={[1, 1.5]}
+        frameloop={animating || !reducedMotion ? 'always' : 'demand'}
       >
         <Scene
           board={board}
@@ -495,25 +540,25 @@ export function ChessBoard3D({
           activeMove={activeMove}
           disabled={disabled}
           onSquareClick={onSquareClick}
+          onBlow={onBlow}
           onCaptureComplete={onCaptureComplete}
           onMoveComplete={onMoveComplete}
           reducedMotion={reducedMotion}
           coarsePointer={coarsePointer}
+          battleMode={battleMode}
+          checkedSquare={checkedSquare}
+          turnGlow={turnGlow}
+          mateFight={mateFight}
+          onMateFightComplete={onMateFightComplete}
         />
       </Canvas>
-
-      {coarsePointer ? (
-        <p className="board-touch-hint" aria-hidden="true">
-          Tap to move · two-finger drag to orbit
-        </p>
-      ) : null}
 
       <div className="board-accessible-controls" role="grid" aria-label="Chess board controls">
         {board.flat().map(({ piece, square }) => (
           <button
             key={square}
             type="button"
-            disabled={disabled}
+            disabled={disabled || Boolean(activeCapture || activeMove)}
             onClick={() => onSquareClick(square)}
             aria-label={`${square.toUpperCase()}${piece ? ` ${piece.color === 'w' ? 'White' : 'Black'} ${pieceNames[piece.type]}` : ' empty'}${isLastMoveSquare(lastMove, square) ? (square === lastMove.from ? ', last move from' : ', last move to') : ''}`}
           />

@@ -1,7 +1,10 @@
 /**
- * Procedural battle SFX via Web Audio — no asset files.
+ * Game cues are made on the spot with Web Audio; fights use the recordings in
+ * public/audio/battle, or a made-up blow while one is missing or still loading.
  * Mute preference persists in localStorage; presentation never affects chess.
  */
+
+import { BATTLE_SOUNDS, BATTLE_VOICES } from '../battle/battleSounds.js'
 
 export const SOUND_STORAGE_KEY = 'battle-chess-sound-muted'
 
@@ -11,6 +14,13 @@ export const SOUND_KINDS = Object.freeze({
   check: 'check',
   gameOver: 'gameOver',
 })
+
+/** Fetches one battle recording. */
+async function defaultLoadSample(name) {
+  const response = await fetch(`${import.meta.env.BASE_URL}audio/battle/${name}.mp3`)
+  if (!response.ok) throw new Error(`No recording for ${name}`)
+  return response.arrayBuffer()
+}
 
 export function readMuted(storage) {
   try {
@@ -97,20 +107,11 @@ const RECIPES = {
       gain: 0.035,
     })
   },
+  // A bell, as in the NES version: a struck note with two fading overtones.
   [SOUND_KINDS.check]: (audio) => {
-    scheduleTone(audio, {
-      frequency: 660,
-      duration: 0.09,
-      type: 'square',
-      gain: 0.05,
-    })
-    scheduleTone(audio, {
-      frequency: 880,
-      start: 0.1,
-      duration: 0.11,
-      type: 'square',
-      gain: 0.045,
-    })
+    scheduleTone(audio, { frequency: 660, duration: 1.4, gain: 0.06 })
+    scheduleTone(audio, { frequency: 1822, duration: 0.7, gain: 0.025 })
+    scheduleTone(audio, { frequency: 3564, duration: 0.3, gain: 0.012 })
   },
   [SOUND_KINDS.gameOver]: (audio) => {
     scheduleTone(audio, {
@@ -140,6 +141,7 @@ const RECIPES = {
  * @param {{
  *   storage?: Pick<Storage, 'getItem' | 'setItem'> | null,
  *   createContext?: () => (AudioContext | null),
+ *   loadSample?: (name: string) => Promise<ArrayBuffer>,
  * }} [options]
  */
 export function createSoundController(options = {}) {
@@ -149,10 +151,13 @@ export function createSoundController(options = {}) {
         ? globalThis.localStorage
         : null,
     createContext = defaultCreateContext,
+    loadSample = defaultLoadSample,
   } = options
 
   let muted = readMuted(storage)
   let ctx = null
+  const samples = new Map()
+  let loading = null
 
   const ensureContext = () => {
     if (!ctx) {
@@ -169,7 +174,30 @@ export function createSoundController(options = {}) {
     return ctx
   }
 
+  const playSample = (audio, buffer) => {
+    const source = audio.createBufferSource()
+    source.buffer = buffer
+    // A slightly different pitch each time, so repeated blows don't sound copied.
+    source.playbackRate.value = 0.96 + Math.random() * 0.08
+    source.connect(audio.destination)
+    source.start()
+  }
+
   return {
+    /** Loads the battle recordings, once; call it when a fight is about to start. */
+    prepare() {
+      if (muted) return Promise.resolve()
+      const audio = ensureContext()
+      if (!audio) return Promise.resolve()
+      loading ??= Promise.all([...BATTLE_SOUNDS, ...BATTLE_VOICES].map(async (name) => {
+        try {
+          samples.set(name, await audio.decodeAudioData(await loadSample(name)))
+        } catch {
+          // Missing or unreadable: play() falls back to the made-up blow, or to silence for a voice.
+        }
+      }))
+      return loading
+    },
     isMuted() {
       return muted
     },
@@ -184,12 +212,16 @@ export function createSoundController(options = {}) {
     /** @param {keyof typeof SOUND_KINDS | string} kind */
     play(kind) {
       if (muted) return false
-      const recipe = RECIPES[kind]
-      if (!recipe) return false
+      const voice = BATTLE_VOICES.includes(kind)
+      if (voice && !samples.has(kind)) return false
+      const recipe = voice ? null : RECIPES[kind] ?? (BATTLE_SOUNDS.includes(kind) ? RECIPES.capture : null)
+      if (!recipe && !voice) return false
       const audio = ensureContext()
       if (!audio) return false
       try {
-        recipe(audio)
+        const sample = samples.get(kind)
+        if (sample) playSample(audio, sample)
+        else recipe(audio)
         return true
       } catch {
         return false

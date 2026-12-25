@@ -549,13 +549,14 @@ button {
 
 .chess-board-3d {
   position: relative;
-  width: min(94vw, 760px);
+  width: min(100%, 920px);
+  box-sizing: border-box;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border: 10px solid #3a2b20;
+  border: 1px solid #51483e;
   border-radius: 12px;
-  background: radial-gradient(circle at 50% 35%, #313149, #101018 72%);
-  box-shadow: 0 18px 55px rgb(0 0 0 / 60%);
+  background: radial-gradient(ellipse at 50% 38%, #414242, #242627 75%);
+  box-shadow: 0 24px 65px rgb(0 0 0 / 45%), inset 0 1px rgb(255 255 255 / 5%);
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -584,7 +585,6 @@ button {
 
 .chess-board-3d--coarse {
   aspect-ratio: 1 / 1;
-  width: min(96vw, 760px);
 }
 
 .chess-board-3d--check {

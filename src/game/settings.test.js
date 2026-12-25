@@ -27,18 +27,26 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings([])).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('keeps every battle speed', () => {
+    for (const battles of ['full', 'short', 'fastest', 'off']) {
+      expect(normalizeSettings({ battles }).battles).toBe(battles)
+    }
+  })
+
   it('keeps known values and replaces unknowns', () => {
     expect(
       normalizeSettings({
         mode: 'bot',
         difficulty: 'hard',
         playerColor: 'b',
+        battles: 'short',
         extra: true,
       }),
     ).toEqual({
       mode: 'bot',
       difficulty: 'hard',
       playerColor: 'b',
+      battles: 'short',
     })
 
     expect(
@@ -63,15 +71,25 @@ describe('settings persistence', () => {
       mode: 'bot',
       difficulty: 'easy',
       playerColor: 'b',
+      battles: 'off',
     })
 
     expect(saved).toEqual({
       mode: 'bot',
       difficulty: 'easy',
       playerColor: 'b',
+      battles: 'off',
     })
     expect(JSON.parse(storage.getItem(SETTINGS_STORAGE_KEY))).toEqual(saved)
     expect(readSettings(storage)).toEqual(saved)
+  })
+
+  it('defaults reduced-motion users to Off but preserves an explicit choice', () => {
+    expect(readSettings(memoryStorage(), true).battles).toBe('off')
+
+    const storage = memoryStorage()
+    writeSettings(storage, { ...DEFAULT_SETTINGS, battles: 'full' })
+    expect(readSettings(storage, true).battles).toBe('full')
   })
 
   it('ignores corrupt JSON and storage errors', () => {

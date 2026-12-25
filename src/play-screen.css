@@ -1,0 +1,275 @@
+/* The play screen: the board and nothing else, edge to edge. */
+
+:root:has(.play-screen),
+body:has(.play-screen) {
+  overflow: hidden;
+  background: #0b0b0e;
+}
+
+.play-screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #25262a, #0b0b0e 78%);
+  color: #ece4d2;
+  text-align: center;
+}
+
+.play-screen .chess-board-3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+
+/* Darkens the tabletop towards the screen edges so nothing competes with the board. */
+.play-screen .chess-board-3d::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 52%, rgb(6 6 9 / 82%) 100%);
+  pointer-events: none;
+}
+
+.menu-button {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 40;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  padding: 13px 11px;
+  align-content: space-between;
+  border: 1px solid rgb(255 236 200 / 22%);
+  border-radius: 10px;
+  background: rgb(14 13 16 / 62%);
+  cursor: pointer;
+  transition: opacity 500ms ease;
+}
+
+.menu-button span {
+  height: 2px;
+  border-radius: 2px;
+  background: #ecd9ae;
+}
+
+.menu-button--idle:not(:hover, :focus-visible) {
+  opacity: 0.12;
+}
+
+.game-menu,
+.end-card {
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ece4d2;
+}
+
+.game-menu::backdrop {
+  background: rgb(5 5 8 / 62%);
+}
+
+/* The final board stays in full view; the result sits on a plate along the bottom. */
+.end-card {
+  margin: auto auto 4vh;
+}
+
+.end-card::backdrop {
+  background: none;
+}
+
+.modal-panel {
+  box-sizing: border-box;
+  width: min(92vw, 520px);
+  max-height: 92vh;
+  padding: 24px 28px;
+  overflow-y: auto;
+  border: 1px solid rgb(214 174 98 / 38%);
+  border-radius: 14px;
+  background: #17151a;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 70%);
+  text-align: left;
+}
+
+.game-menu h1,
+.end-card h1 {
+  margin: 0;
+  color: #f1d79c;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.game-menu h1 {
+  font-size: 1.6rem;
+}
+
+.game-menu header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.game-menu button,
+.end-card button {
+  padding: 8px 14px;
+  border: 1px solid rgb(255 236 200 / 20%);
+  border-radius: 8px;
+  background: rgb(255 236 200 / 7%);
+  color: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.game-menu button:hover:not(:disabled),
+.end-card button:hover {
+  background: rgb(255 236 200 / 16%);
+}
+
+.game-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.game-menu button[aria-pressed='true'] {
+  border-color: #d6ae62;
+  background: #5c4617;
+  color: #fff3d3;
+}
+
+.play-screen button:focus-visible {
+  outline: 3px solid #ffe39a;
+  outline-offset: 2px;
+}
+
+.menu-row,
+.menu-choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.menu-choice {
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.menu-choice legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: #b9ad94;
+  font-size: 0.85rem;
+}
+
+.menu-choice p {
+  margin: 6px 0 0;
+  color: #b9ad94;
+  font-size: 0.85rem;
+}
+
+.menu-history {
+  margin: 20px 0;
+}
+
+.menu-history summary {
+  cursor: pointer;
+}
+
+.game-menu .credits-controls {
+  margin: 0;
+}
+
+.end-card .modal-panel {
+  display: flex;
+  width: auto;
+  max-width: 94vw;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 22px;
+  padding: 16px 24px;
+  animation: end-card-in 600ms ease-out;
+}
+
+.end-card h1 {
+  font-size: 1.8rem;
+}
+
+.end-card p {
+  font-size: 1.1rem;
+}
+
+.end-card__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.play-screen .promotion-backdrop {
+  background: rgb(5 5 8 / 55%);
+}
+
+.play-screen .promotion-dialog {
+  width: min(94vw, 720px);
+  border-color: rgb(214 174 98 / 38%);
+  background: #17151a;
+}
+
+.play-screen .promotion-dialog__header button {
+  padding: 6px 12px;
+  border: 1px solid rgb(255 236 200 / 20%);
+  border-radius: 8px;
+  background: rgb(255 236 200 / 7%);
+  color: inherit;
+  cursor: pointer;
+}
+
+.play-screen .promotion-dialog__choices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.play-screen .promotion-choice {
+  padding: 0 0 10px;
+  overflow: hidden;
+  background: #55555c;
+  color: #fff3d3;
+}
+
+.play-screen .promotion-choice img {
+  display: block;
+  width: 100%;
+}
+
+.play-screen .promotion-choice:hover {
+  border-color: #ffe39a;
+}
+
+.play-screen .promotion-choice__chess {
+  color: #fff3d3;
+  font-size: 1rem;
+}
+
+@keyframes end-card-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-button,
+  .end-card .modal-panel {
+    animation: none;
+    transition: none;
+  }
+}

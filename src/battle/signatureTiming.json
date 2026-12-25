@@ -1,0 +1,62 @@
+{
+  "eat": {
+    "duration": 6.5,
+    "grab": 1.15,
+    "lifted": 1.95,
+    "tipped": 3.35,
+    "bites": [
+      3.6,
+      4.15,
+      4.7
+    ],
+    "gulped": 4.95
+  },
+  "duel": {
+    "duration": 10.0,
+    "clashes": [
+      0.7,
+      2.75
+    ],
+    "cuts": [
+      1.5,
+      3.4,
+      5.5,
+      7.3
+    ],
+    "shove": 9.15
+  },
+  "smash": {
+    "duration": 7.6,
+    "pokes": [
+      0.8,
+      1.4
+    ],
+    "bonk": 3.1,
+    "slam": 5.3
+  },
+  "shoot": {
+    "duration": 7.9,
+    "draw": 3.95,
+    "shot": 4.7,
+    "blow": 6.75,
+    "stow": 7.3
+  },
+  "hands": {
+    "w_r": {
+      "left": "bone_9",
+      "right": "bone_19"
+    },
+    "b_r": {
+      "left": "bone_11",
+      "right": "bone_19"
+    },
+    "w_k": {
+      "left": "bone_9",
+      "right": "bone_19"
+    },
+    "b_k": {
+      "left": "bone_10",
+      "right": "bone_20"
+    }
+  }
+}

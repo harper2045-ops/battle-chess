@@ -2,8 +2,8 @@ import { useEffect, useId, useRef } from 'react'
 import { promotionChoicesFor } from '../game/promotion.js'
 
 /**
- * Modal to pick a promotion piece. Uses Ivory Kingdom names alongside
- * standard chess labels so the fantasy army stays legible.
+ * Four unit portraits over the board (public/portraits, cut from the army lineup
+ * sheets in docs/design). Click outside or press Escape to take the move back.
  */
 export function PromotionPicker({ color, options, onChoose, onCancel }) {
   const titleId = useId()
@@ -37,14 +37,11 @@ export function PromotionPicker({ color, options, onChoose, onCancel }) {
         role="dialog"
       >
         <div className="promotion-dialog__header">
-          <h2 id={titleId}>Promote footman</h2>
+          <h2 id={titleId}>Promote your pawn</h2>
           <button aria-label="Cancel promotion" onClick={onCancel} type="button">
             Cancel
           </button>
         </div>
-        <p className="promotion-dialog__hint">
-          Choose the Ivory piece that takes the field.
-        </p>
         <div
           aria-label="Promotion choices"
           className="promotion-dialog__choices"
@@ -53,16 +50,13 @@ export function PromotionPicker({ color, options, onChoose, onCancel }) {
           {choices.map((choice, index) => (
             <button
               key={choice.type}
-              aria-label={`Promote to ${choice.chessName} (${choice.ivoryName})`}
+              aria-label={`Promote to ${choice.chessName}`}
               className="promotion-choice"
               onClick={() => onChoose(choice.type)}
               ref={index === 0 ? firstChoiceRef : undefined}
               type="button"
             >
-              <span aria-hidden="true" className="promotion-choice__symbol">
-                {choice.symbol[color]}
-              </span>
-              <span className="promotion-choice__ivory">{choice.ivoryName}</span>
+              <img alt="" src={`/portraits/${color}_${choice.type}.jpg`} />
               <span className="promotion-choice__chess">{choice.chessName}</span>
             </button>
           ))}

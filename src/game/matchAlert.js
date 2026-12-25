@@ -7,6 +7,15 @@ export function colorName(color) {
   return COLOR_NAMES[color] ?? 'White'
 }
 
+/** Who won a finished game ('w' or 'b'); null for a draw or a game still going. */
+export function getWinner({ feedback, matchResult = null, turn = 'w' } = {}) {
+  if (matchResult?.type === 'timeout') {
+    return matchResult.winner ?? (matchResult.timedOutColor === 'w' ? 'b' : 'w')
+  }
+  if (feedback === 'checkmate') return turn === 'w' ? 'b' : 'w'
+  return null
+}
+
 /**
  * Elevated match alert (check / mate / draw / timeout) for the cinematic
  * banner. Returns null while play is ordinary so the banner stays hidden.

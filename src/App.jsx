@@ -9,18 +9,9 @@ import { Chess } from 'chess.js'
 import {
   createCaptureEvent,
   createQuietMoveEvent,
-  getCapturedPieces,
   getPositionFeedback,
 } from './battle/battleEvents.js'
-import {
-  BattleBanner,
-  CapturedPieces,
-} from './components/BattlePresentation.jsx'
 import { ChessBoard3D } from './components/ChessBoard3D.jsx'
-import {
-  ChessClocks,
-  TimeControlPicker,
-} from './components/ChessClocks.jsx'
 import {
   cancelStockfishMove,
   getStockfishMove,
@@ -30,18 +21,27 @@ import {
   createHistoryController,
 } from './game/history.js'
 import { getOrientedBoard } from './game/board.js'
+import {
+  boardAfterMate,
+  describePosition,
+  getCheckedKingSquare,
+  getMateEvent,
+  getTurnGlow,
+} from './game/boardSignals.js'
 import { getLastMove } from './game/lastMove.js'
 import { copyPgn, createPgnFilename, getGamePgn } from './game/pgn.js'
 import { isBotTurn } from './game/player.js'
 import { createClockController } from './game/clock.js'
 import { useGameClock } from './hooks/useGameClock.js'
-import { CreditsPanel } from './components/CreditsPanel.jsx'
-import { BotThinking } from './components/BotThinking.jsx'
-import { MatchAlertBanner } from './components/MatchAlertBanner.jsx'
-import { formatMatchStatus, getMatchAlert } from './game/matchAlert.js'
+import { useMusic } from './hooks/useMusic.js'
+import { musicScene, readMusicOn } from './game/music.js'
+import { EndCard } from './components/EndCard.jsx'
+import { GameMenu, MenuButton } from './components/GameMenu.jsx'
+import { formatMatchStatus, getMatchAlert, getWinner } from './game/matchAlert.js'
 import { PromotionPicker } from './components/PromotionPicker.jsx'
 import { getPromotionOptions } from './game/promotion.js'
 import { clearedPresentationState } from './game/presentation.js'
+import { createPresentationGate } from './game/presentationGate.js'
 import {
   resolveKeyboardShortcut,
   shortcutHintLabel,
@@ -57,6 +57,7 @@ import {
   readSettings,
   writeSettings,
 } from './game/settings.js'
+import './play-screen.css'
 
 const depthMap = {
   easy: 5,
@@ -64,10 +65,16 @@ const depthMap = {
   hard: 15,
 }
 
+/** How long the board shows a finished fight or move before the bot replies. */
+const BOT_REPLY_PAUSE_MS = 300
+
 export default function App() {
   const settingsStorage = useMemo(() => defaultSettingsStorage(), [])
   const initialSettings = useMemo(
-    () => readSettings(settingsStorage),
+    () => readSettings(
+      settingsStorage,
+      globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    ),
     [settingsStorage],
   )
   const chess = useMemo(() => new Chess(), [])
@@ -77,23 +84,26 @@ export default function App() {
   )
   const botRequestGuard = useMemo(() => createBotRequestGuard(), [])
   const clockController = useMemo(() => createClockController(), [])
+  const presentationGate = useMemo(() => createPresentationGate(), [])
   const botTimer = useRef(null)
   const modeRef = useRef(initialSettings.mode)
   const playerColorRef = useRef(initialSettings.playerColor)
   const battleId = useRef(0)
   const [, refresh] = useState(0)
   const [difficulty, setDifficulty] = useState(initialSettings.difficulty)
+  const [battleMode, setBattleMode] = useState(initialSettings.battles)
   const [selected, setSelected] = useState(null)
   const [legalMoves, setLegalMoves] = useState([])
   const [mode, setMode] = useState(initialSettings.mode)
   const [orientation, setOrientation] = useState(initialSettings.playerColor)
   const [playerColor, setPlayerColor] = useState(initialSettings.playerColor)
   const [thinking, setThinking] = useState(false)
-  const [battleEvent, setBattleEvent] = useState(null)
   const [activeCapture, setActiveCapture] = useState(null)
   const [activeMove, setActiveMove] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
-  const [timeControl, setTimeControl] = useState('untimed')
+  const [menuOpen, setMenuOpen] = useState(false)
+  // The mated position whose last fight has been shown, so it plays once.
+  const [foughtFen, setFoughtFen] = useState(null)
   const [pendingPromotion, setPendingPromotion] = useState(null)
   const soundController = useMemo(() => createSoundController(), [])
   const [soundMuted, setSoundMuted] = useState(() => soundController.isMuted())
@@ -103,19 +113,37 @@ export default function App() {
     setLegalMoves([])
   }, [])
 
+  // With music on, a win or loss has its own piece instead of the short game-over cue.
+  const playCue = useCallback((cue) => {
+    if (cue === SOUND_KINDS.gameOver && !chess.isDraw() && readMusicOn(globalThis.localStorage ?? null)) return
+    soundController.play(cue)
+  }, [chess, soundController])
+
+  // Check bell or game-over cue held back until the fight is over.
+  const laterCue = useRef(null)
+  const playLaterCue = useCallback(() => {
+    if (laterCue.current) playCue(laterCue.current)
+    laterCue.current = null
+  }, [playCue])
+  const playBlow = useCallback(
+    (kind = SOUND_KINDS.capture) => soundController.play(kind),
+    [soundController],
+  )
+
   // Shared reset for selection + in-flight battle/move presentation so
   // undo/reset/mode changes/timeout never leave desynced animated pieces.
   const clearPresentationState = useCallback(() => {
     const cleared = clearedPresentationState()
     setSelected(cleared.selected)
     setLegalMoves(cleared.legalMoves)
-    setBattleEvent(cleared.battleEvent)
     setActiveCapture(cleared.activeCapture)
     setActiveMove(cleared.activeMove)
     setCopyStatus(cleared.copyStatus)
     setThinking(cleared.thinking)
     setPendingPromotion(null)
-  }, [])
+    laterCue.current = null
+    presentationGate.clear()
+  }, [presentationGate])
 
   const persistSettings = useCallback(
     (patch = {}) => {
@@ -123,10 +151,11 @@ export default function App() {
         mode: modeRef.current,
         difficulty,
         playerColor: playerColorRef.current,
+        battles: battleMode,
         ...patch,
       })
     },
-    [difficulty, settingsStorage],
+    [battleMode, difficulty, settingsStorage],
   )
 
   const invalidateBotMove = useCallback(() => {
@@ -139,11 +168,10 @@ export default function App() {
   const onClockTimeout = useCallback(() => {
     invalidateBotMove()
     clearPresentationState()
-    soundController.play(SOUND_KINDS.gameOver)
-  }, [clearPresentationState, invalidateBotMove, soundController])
+    playCue(SOUND_KINDS.gameOver)
+  }, [clearPresentationState, invalidateBotMove, playCue])
 
   const {
-    clockState,
     matchResult,
     refreshClock,
     resetClock: resetGameClock,
@@ -153,7 +181,6 @@ export default function App() {
 
   const board = getOrientedBoard(chess.board(), orientation)
   const verboseHistory = chess.history({ verbose: true })
-  const captured = getCapturedPieces(verboseHistory)
   const lastMove = getLastMove(verboseHistory)
   const history = chess.history()
   const feedback = getPositionFeedback(chess)
@@ -205,8 +232,10 @@ export default function App() {
     refresh((number) => number + 1)
   }
 
-  const resetClock = (controlId = timeControl) => {
-    resetGameClock(controlId)
+  // Timed games are off the play screen until time has a quiet place to show
+  // (design doc), so every game is untimed. The clock code itself is unchanged.
+  const resetClock = () => {
+    resetGameClock('untimed')
   }
 
   const recordMove = (move) => {
@@ -218,12 +247,16 @@ export default function App() {
       chess.turn(),
       chess.isGameOver(),
     )
-    setClockState(nextClockState)
 
     const id = ++battleId.current
+    presentationGate.begin(id)
+    // Nobody's time runs while the pieces are moving or fighting.
+    setClockState(
+      nextClockState.timedOutColor ? nextClockState : clockController.pause(),
+    )
+
     const capture = createCaptureEvent(move, id)
     if (capture) {
-      setBattleEvent(capture)
       setActiveCapture(capture)
       setActiveMove(null)
     } else {
@@ -232,13 +265,16 @@ export default function App() {
       setActiveMove(quiet)
     }
 
-    soundController.play(
-      resolveMoveSound({
-        captured: Boolean(move.captured),
-        feedback: getPositionFeedback(chess),
-        isDraw: chess.isDraw(),
-      }),
-    )
+    const cue = resolveMoveSound({
+      captured: Boolean(move.captured),
+      feedback: getPositionFeedback(chess),
+      isDraw: chess.isDraw(),
+    })
+    const fightComes = fightsOn && (capture || chess.isCheckmate())
+    if (fightComes) soundController.prepare()
+    // With a fight on the board, the blow makes its own sound and the rest waits for it.
+    laterCue.current = fightComes && cue !== SOUND_KINDS.capture ? cue : null
+    if (!fightComes) playCue(cue)
 
     updateScreen()
   }
@@ -274,6 +310,12 @@ export default function App() {
         chess.fen(),
         depthMap[difficulty],
       )
+
+      // The bot thinks during the player's move or fight, but never cuts it short.
+      if (presentationGate.isBusy()) {
+        await presentationGate.whenIdle()
+        await new Promise((resolve) => setTimeout(resolve, BOT_REPLY_PAUSE_MS))
+      }
 
       const currentClock = refreshClock()
       if (
@@ -496,27 +538,7 @@ export default function App() {
     flip: () => setOrientation((current) => (current === 'w' ? 'b' : 'w')),
     clearSelection,
     hasSelection: Boolean(selected),
-    modalOpen: Boolean(pendingPromotion),
-  }
-
-  const changeTimeControl = (controlId) => {
-    invalidateBotMove()
-    chess.reset()
-    historyController.clear()
-    setTimeControl(controlId)
-    clearPresentationState()
-    resetClock(controlId)
-    updateScreen()
-
-    if (
-      isBotTurn(
-        modeRef.current,
-        playerColorRef.current,
-        chess.turn(),
-      )
-    ) {
-      scheduleBotMove()
-    }
+    modalOpen: Boolean(pendingPromotion) || menuOpen,
   }
 
   const pgnExportMeta = () => ({
@@ -549,17 +571,27 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  const finishPresentation = useCallback((eventId) => {
+    if (presentationGate.finish(eventId)) {
+      setClockState(clockController.resume())
+    }
+  }, [clockController, presentationGate, setClockState])
+
   const completeCapture = useCallback((eventId) => {
+    finishPresentation(eventId)
+    // A mating capture is followed by the fight with the king; its cue waits for that.
+    if (!chess.isCheckmate()) playLaterCue()
     setActiveCapture((current) =>
       current?.id === eventId ? null : current,
     )
-  }, [])
+  }, [chess, finishPresentation, playLaterCue])
 
   const completeMove = useCallback((eventId) => {
+    finishPresentation(eventId)
     setActiveMove((current) =>
       current?.id === eventId ? null : current,
     )
-  }, [])
+  }, [finishPresentation])
 
   const matchAlert = getMatchAlert({
     feedback,
@@ -576,122 +608,73 @@ export default function App() {
       isDraw: chess.isDraw(),
     })
 
+  const reducedMotion =
+    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  const gameOver = chess.isGameOver() || Boolean(matchResult)
+  const fen = chess.fen()
+  const animating = Boolean(activeCapture || activeMove)
+  const fightsOn = battleMode !== 'off' && !reducedMotion
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- one event per position
+  const mate = useMemo(() => getMateEvent(chess, lastMove), [chess, fen])
+  const mateFight =
+    fightsOn && foughtFen !== fen ? mate : null
+  const completeMateFight = useCallback(() => {
+    setFoughtFen(fen)
+    playLaterCue()
+  }, [fen, playLaterCue])
+
+  const [musicOn, setMusicOn] = useMusic(
+    musicScene({
+      menuOpen,
+      gameOver,
+      fighting: animating || Boolean(mateFight),
+      winner: getWinner({ feedback, matchResult, turn: chess.turn() }),
+      mode,
+      playerColor,
+    }),
+    Boolean(activeCapture || mateFight),
+  )
+
+  const startNewGame = () => {
+    setMenuOpen(false)
+    resetGame()
+  }
+
   return (
-    <main className="game-shell">
-      <h1>⚔️ BATTLE CHESS</h1>
-      <p>Real chess underneath. A cinematic war game on top.</p>
+    <main className="play-screen">
+      <h1 className="visually-hidden">Battle Chess</h1>
       <p className="visually-hidden">
         Keyboard shortcuts: {shortcutHintLabel(SHORTCUT_ACTIONS.undo)} undo,{' '}
         {shortcutHintLabel(SHORTCUT_ACTIONS.redo)} redo,{' '}
         {shortcutHintLabel(SHORTCUT_ACTIONS.flip)} flip board,{' '}
         {shortcutHintLabel(SHORTCUT_ACTIONS.clearSelection)} clear selection.
       </p>
+      <p aria-atomic="true" aria-live="polite" className="visually-hidden">
+        {describePosition({ lastMove: verboseHistory.at(-1), status: status() })}
+      </p>
 
-      <div className="game-controls">
-        <button onClick={() => changeMode('human')}>Human vs Human</button>
-        <button onClick={() => changeMode('bot')}>Human vs Bot</button>
-        <button onClick={resetGame}>Reset Match</button>
-        <button
-          aria-keyshortcuts="Control+Z Meta+Z"
-          disabled={!historyController.canUndo(mode, playerColor)}
-          onClick={undoMove}
-          title={`Undo (${shortcutHintLabel(SHORTCUT_ACTIONS.undo)})`}
-        >
-          Undo
-        </button>
-        <button
-          aria-keyshortcuts="Control+Y Meta+Y Control+Shift+Z Meta+Shift+Z"
-          disabled={!historyController.canRedo()}
-          onClick={redoMove}
-          title={`Redo (${shortcutHintLabel(SHORTCUT_ACTIONS.redo)})`}
-        >
-          Redo
-        </button>
-        <button
-          aria-keyshortcuts="F"
-          aria-label={`Show ${orientation === 'w' ? 'Black' : 'White'} at the bottom`}
-          onClick={() => setOrientation(orientation === 'w' ? 'b' : 'w')}
-          title={`Flip board (${shortcutHintLabel(SHORTCUT_ACTIONS.flip)})`}
-        >
-          Flip Board
-        </button>
-        <button
-          aria-pressed={!soundMuted}
-          aria-label={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
-          onClick={() => setSoundMuted(soundController.toggleMuted())}
-          title={soundMuted ? 'Unmute sound' : 'Mute sound'}
-        >
-          {soundMuted ? '🔇 Sound Off' : '🔊 Sound On'}
-        </button>
-
-        {mode === 'bot' && (
-          <div className="bot-options">
-            <div className="color-controls" aria-label="Choose your color">
-              <span>You play:</span>
-              <button
-                aria-pressed={playerColor === 'w'}
-                onClick={() => changePlayerColor('w')}
-              >
-                White
-              </button>
-              <button
-                aria-pressed={playerColor === 'b'}
-                onClick={() => changePlayerColor('b')}
-              >
-                Black
-              </button>
-            </div>
-            <div className="difficulty-controls" aria-label="Bot difficulty">
-              {Object.keys(depthMap).map((level) => (
-                <button
-                  aria-pressed={difficulty === level}
-                  key={level}
-                  onClick={() => {
-                    setDifficulty(level)
-                    persistSettings({ difficulty: level })
-                  }}
-                  style={difficultyButtonStyle(difficulty === level)}
-                >
-                  {level[0].toUpperCase() + level.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <TimeControlPicker
-        onChange={changeTimeControl}
-        selected={timeControl}
+      <ChessBoard3D
+        board={mate && foughtFen === fen ? boardAfterMate(board, mate) : board}
+        orientation={orientation}
+        selected={selected}
+        legalMoves={legalMoves}
+        lastMove={lastMove}
+        activeCapture={activeCapture}
+        activeMove={activeMove}
+        disabled={thinking || gameOver || Boolean(pendingPromotion)}
+        feedback={matchFeedback}
+        onSquareClick={handleClick}
+        onBlow={playBlow}
+        onCaptureComplete={completeCapture}
+        onMoveComplete={completeMove}
+        battleMode={battleMode}
+        checkedSquare={foughtFen === fen ? null : getCheckedKingSquare(chess)}
+        turnGlow={getTurnGlow({ mode, turn: chess.turn(), gameOver })}
+        mateFight={mateFight}
+        onMateFightComplete={completeMateFight}
       />
 
-      <div className="export-controls" aria-label="Export game">
-        <button disabled={!history.length} onClick={copyGamePgn}>
-          Copy PGN
-        </button>
-        <button disabled={!history.length} onClick={downloadGamePgn}>
-          Download PGN
-        </button>
-        <span aria-live="polite">{copyStatus}</span>
-      </div>
-
-      <CreditsPanel />
-
-      <h2
-        className={`game-status game-status--${matchFeedback}`}
-        aria-busy={thinking}
-        aria-live="polite"
-      >
-        {status()}
-      </h2>
-
-      <BotThinking active={thinking} difficulty={difficulty} />
-
-      <MatchAlertBanner alert={matchAlert} />
-
-      <BattleBanner event={battleEvent} />
-
-      <ChessClocks orientation={orientation} state={clockState} />
+      <MenuButton onClick={() => setMenuOpen(true)} />
 
       {pendingPromotion ? (
         <PromotionPicker
@@ -702,47 +685,52 @@ export default function App() {
         />
       ) : null}
 
-      <ChessBoard3D
-        board={board}
-        orientation={orientation}
-        selected={selected}
-        legalMoves={legalMoves}
-        lastMove={lastMove}
-        activeCapture={activeCapture}
-        activeMove={activeMove}
-        disabled={
-          thinking ||
-          chess.isGameOver() ||
-          Boolean(matchResult) ||
-          Boolean(pendingPromotion)
-        }
-        feedback={matchFeedback}
-        onSquareClick={handleClick}
-        onCaptureComplete={completeCapture}
-        onMoveComplete={completeMove}
-      />
+      {gameOver && matchAlert && !animating && !mateFight && !menuOpen ? (
+        <EndCard
+          alert={matchAlert}
+          onMenu={() => setMenuOpen(true)}
+          onRematch={startNewGame}
+        />
+      ) : null}
 
-      <CapturedPieces captured={captured} orientation={orientation} />
-
-      <section className="match-details">
-        <strong>Selected:</strong> {selected ? selected.toUpperCase() : 'None'}
-        <h3>Move History</h3>
-        <p>{history.length ? history.join('  ') : 'No moves yet'}</p>
-      </section>
+      {menuOpen ? (
+        <GameMenu
+          actions={{
+            newGame: startNewGame,
+            undo: undoMove,
+            redo: redoMove,
+            canUndo: historyController.canUndo(mode, playerColor),
+            canRedo: historyController.canRedo(),
+            flip: () => setOrientation(orientation === 'w' ? 'b' : 'w'),
+            setMode: changeMode,
+            setPlayerColor: changePlayerColor,
+            setDifficulty: (level) => {
+              setDifficulty(level)
+              persistSettings({ difficulty: level })
+            },
+            setBattles: (value) => {
+              setBattleMode(value)
+              persistSettings({ battles: value })
+            },
+            setMusic: setMusicOn,
+            setSound: (on) => setSoundMuted(soundController.setMuted(!on)),
+            copyPgn: copyGamePgn,
+            downloadPgn: downloadGamePgn,
+          }}
+          copyStatus={copyStatus}
+          history={history}
+          onClose={() => setMenuOpen(false)}
+          settings={{
+            mode,
+            playerColor,
+            difficulty,
+            battles: battleMode,
+            sound: !soundMuted,
+            music: musicOn,
+            reducedMotion,
+          }}
+        />
+      ) : null}
     </main>
   )
-}
-
-function difficultyButtonStyle(active) {
-  return {
-    border: active
-      ? '2px solid #ffd45a'
-      : '1px solid rgba(255,255,255,0.25)',
-    borderRadius: 8,
-    padding: '8px 14px',
-    background: active ? '#685312' : 'rgba(255,255,255,0.08)',
-    color: 'white',
-    cursor: 'pointer',
-    fontWeight: 700,
-  }
 }

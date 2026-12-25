@@ -1,22 +1,7 @@
 /**
  * Touch / pointer helpers for the 3D board.
  * Presentation-only — never affects chess.js legality or outcomes.
- *
- * On coarse pointers (phones / tablets), one-finger gestures are reserved
- * for square taps; two-finger drag orbits and zooms. Fine pointers keep
- * the classic mouse-drag orbit.
- *
- * TOUCH enum values mirror three.js so this module stays free of a Three
- * import and stays easy to unit-test.
  */
-
-/** @see THREE.TOUCH */
-export const ORBIT_TOUCH = Object.freeze({
-  ROTATE: 0,
-  PAN: 1,
-  DOLLY_PAN: 2,
-  DOLLY_ROTATE: 3,
-})
 
 /** Default square hit-box height (world units). */
 export const SQUARE_HIT_HEIGHT = 0.12
@@ -60,28 +45,6 @@ export function detectCoarsePointer(host = globalThis) {
     return prefersCoarsePointer(host.matchMedia.bind(host))
   } catch {
     return false
-  }
-}
-
-/**
- * OrbitControls `touches` map for the given pointer class.
- * Coarse: ONE finger does not start an orbit (tap selects); TWO = orbit+zoom.
- * Fine: classic ONE = rotate, TWO = dolly+pan.
- *
- * @param {boolean} coarsePointer
- * @returns {{ ONE: number | null, TWO: number }}
- */
-export function getOrbitTouches(coarsePointer) {
-  if (coarsePointer) {
-    return {
-      ONE: null,
-      TWO: ORBIT_TOUCH.DOLLY_ROTATE,
-    }
-  }
-
-  return {
-    ONE: ORBIT_TOUCH.ROTATE,
-    TWO: ORBIT_TOUCH.DOLLY_PAN,
   }
 }
 

@@ -1,0 +1,23 @@
+{
+  "p_hurt": 0.49,
+  "n_hurt": 0.39,
+  "b_hurt": 0.47,
+  "r_hurt": 0.55,
+  "q_hurt": 0.49,
+  "k_hurt": 0.46,
+  "p_die": 0.92,
+  "b_die": 0.69,
+  "r_die": 0.89,
+  "q_die": 0.8,
+  "k_die": 0.9,
+  "p_laugh": 0.69,
+  "n_laugh": 0.54,
+  "b_laugh": 0.63,
+  "r_laugh": 0.86,
+  "q_laugh": 0.76,
+  "k_laugh": 0.92,
+  "n_effort": 0.46,
+  "b_bless": 1.35,
+  "r_scold": 0.95,
+  "k_yawn": 1.35
+}

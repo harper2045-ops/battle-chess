@@ -4,8 +4,9 @@ import { useGLTF } from '@react-three/drei'
 import { AnimationClip, AnimationMixer, LoopOnce, LoopRepeat } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { normalizeIvoryActor } from './ivoryNormalize.js'
-
-const PIECE_TYPES = ['k', 'q', 'b', 'n', 'r', 'p']
+import { DRACO_PATH, MODEL_TURN, PROP_URLS, UNITS } from '../battle/units.js'
+import { attachProps } from '../battle/propAttach.js'
+import { useUnit } from '../battle/useUnit.js'
 
 /** ChessBoard3D square top sits at y ≈ 0.04 (mesh at -0.02, height 0.12). */
 const BOARD_SURFACE_Y = 0.04
@@ -16,63 +17,12 @@ const BOARD_SURFACE_Y = 0.04
  */
 const IDLE_LOD_DISTANCE = 11
 
-const teamColor = {
-  w: '#f2ddad',
-  b: '#5978b8',
-}
-
-function assetPath(type, file) {
-  return `/models/kings-gambit-ivory/${type}/${file}.glb`
-}
-
-/** Pull the first clip from an anim-only GLB and rename it for the mixer. */
-function renameClip(gltf, name) {
-  const source = gltf?.animations?.[0]
-  if (!source) return null
-  const clip = source.clone()
-  clip.name = name
-  return clip
-}
-
-/**
- * King's Gambit ships a rigged mesh GLB plus separate anim GLBs (one clip each).
- * Load the mesh from rigged.glb, then merge renamed clips from idle/attack/death/walk.
- * There is no dedicated hit take — reuse a short slice of idle (death as fallback).
- */
-function useIvoryPiece(type) {
-  const rigged = useGLTF(assetPath(type, 'rigged'))
-  const idleGltf = useGLTF(assetPath(type, 'idle'))
-  const attackGltf = useGLTF(assetPath(type, 'attack'))
-  const deathGltf = useGLTF(assetPath(type, 'death'))
-  const walkGltf = useGLTF(assetPath(type, 'walk'))
-
-  const animations = useMemo(() => {
-    const idle = renameClip(idleGltf, 'idle')
-    const attack = renameClip(attackGltf, 'attack')
-    const death = renameClip(deathGltf, 'death')
-    const walk = renameClip(walkGltf, 'walk')
-
-    let hit = null
-    const hitSource = idle ?? death
-    if (hitSource) {
-      hit = hitSource.clone()
-      hit.name = 'hit'
-      // Short flinch for capture mid-beat (see getCaptureActions).
-      hit.duration = Math.min(0.4, hit.duration)
-    }
-
-    return [idle, attack, death, hit, walk].filter(Boolean)
-  }, [idleGltf, attackGltf, deathGltf, walkGltf])
-
-  return { scene: rigged.scene, animations }
-}
-
 export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) {
-  const { scene, animations } = useIvoryPiece(piece.type)
+  const { scene, animations, props, propScenes } = useUnit(piece)
   const { camera } = useThree()
   const lodTick = useRef(0)
 
-  const { actor, crownY } = useMemo(() => {
+  const actor = useMemo(() => {
     const instance = clone(scene)
 
     instance.traverse((node) => {
@@ -90,9 +40,11 @@ export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) 
       }
     })
 
-    const { height } = normalizeIvoryActor(instance, piece.type)
-    return { actor: instance, crownY: height + 0.08 }
-  }, [scene, piece.type])
+    // Size the body first, so a tall spear doesn't shrink the unit holding it.
+    normalizeIvoryActor(instance, piece.type)
+    attachProps(instance, props, propScenes)
+    return instance
+  }, [scene, piece.type, props, propScenes])
 
   const mixer = useMemo(() => new AnimationMixer(actor), [actor])
 
@@ -131,10 +83,6 @@ export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) 
     mixer.update(delta)
   })
 
-  // Ring radii in world units (group is unscaled — actor carries the normalize).
-  const ringInner = 0.28
-  const ringOuter = 0.36
-
   const facing = yaw ?? (piece.color === 'b' ? Math.PI : 0)
 
   return (
@@ -142,32 +90,21 @@ export function FantasyPiece({ piece, selected = false, action = 'idle', yaw }) 
       position-y={BOARD_SURFACE_Y}
       rotation-y={facing}
     >
-      <primitive object={actor} dispose={null} />
-      <mesh position-y={0.01} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[ringInner, ringOuter, 24]} />
-        <meshBasicMaterial
-          color={selected ? '#ffd45a' : teamColor[piece.color]}
-          transparent
-          opacity={selected ? 0.95 : 0.72}
-        />
-      </mesh>
-      {(piece.type === 'q' || piece.type === 'k') && (
-        <mesh position-y={crownY} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.14, 0.04, 8, 16]} />
-          <meshStandardMaterial
-            color={piece.type === 'k' ? '#ffd45a' : '#d995ff'}
-            emissive={piece.type === 'k' ? '#9b6512' : '#682c86'}
-            emissiveIntensity={0.45}
-          />
+      {/* The generated models' front is the far side from Ivory's; turn them round
+          here so idle, walk and capture yaw all stay as they were. */}
+      <group rotation-y={MODEL_TURN}>
+        <primitive object={actor} dispose={null} />
+      </group>
+      {selected && (
+        <mesh position-y={0.01} rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[0.3, 0.39, 32]} />
+          <meshBasicMaterial color="#ffd45a" transparent opacity={0.95} />
         </mesh>
       )}
     </group>
   )
 }
 
-// Preload all six rigged meshes and their clip GLBs.
-PIECE_TYPES.forEach((type) => {
-  ;['rigged', 'idle', 'attack', 'death', 'walk'].forEach((file) => {
-    useGLTF.preload(assetPath(type, file))
-  })
-})
+// Preload every unit and prop, so the first capture doesn't stall on a download.
+Object.values(UNITS).forEach((unit) => useGLTF.preload(unit.model, DRACO_PATH))
+useGLTF.preload(PROP_URLS, DRACO_PATH)

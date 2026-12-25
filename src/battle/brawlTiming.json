@@ -1,0 +1,128 @@
+{
+  "p": {
+    "duration": 6.0,
+    "distance": 0.78,
+    "cues": [
+      [
+        0.8,
+        "tink"
+      ],
+      [
+        1.85,
+        "loser:laugh"
+      ],
+      [
+        3.3,
+        "spear"
+      ],
+      [
+        3.35,
+        "loser:hurt"
+      ],
+      [
+        4.96,
+        "down"
+      ]
+    ]
+  },
+  "n": {
+    "duration": 6.2,
+    "distance": 0.72,
+    "cues": [
+      [
+        2.0,
+        "clash"
+      ],
+      [
+        3.3,
+        "winner:effort"
+      ],
+      [
+        3.4,
+        "cut"
+      ],
+      [
+        4.75,
+        "loser:die"
+      ],
+      [
+        5.3,
+        "down"
+      ]
+    ]
+  },
+  "b": {
+    "duration": 5.9,
+    "distance": 0.66,
+    "cues": [
+      [
+        2.6,
+        "bonk"
+      ],
+      [
+        2.68,
+        "loser:hurt"
+      ],
+      [
+        3.2,
+        "winner:bless"
+      ],
+      [
+        5.05,
+        "down"
+      ]
+    ]
+  },
+  "r": {
+    "duration": 6.0,
+    "distance": 0.66,
+    "cues": [
+      [
+        0.7,
+        "tink"
+      ],
+      [
+        1.9,
+        "winner:scold"
+      ],
+      [
+        3.2,
+        "stone"
+      ],
+      [
+        3.25,
+        "loser:hurt"
+      ],
+      [
+        5.29,
+        "down"
+      ]
+    ]
+  },
+  "k": {
+    "duration": 5.4,
+    "distance": 0.72,
+    "cues": [
+      [
+        1.2,
+        "winner:yawn"
+      ],
+      [
+        2.4,
+        "clash"
+      ],
+      [
+        3.2,
+        "drop"
+      ],
+      [
+        3.25,
+        "loser:hurt"
+      ],
+      [
+        3.75,
+        "down"
+      ]
+    ]
+  }
+}
