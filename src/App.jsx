@@ -35,6 +35,7 @@ import { createClockController } from './game/clock.js'
 import { useGameClock } from './hooks/useGameClock.js'
 import { useMusic } from './hooks/useMusic.js'
 import { musicScene, readMusicOn } from './game/music.js'
+import { BotFailedCard } from './components/BotFailedCard.jsx'
 import { EndCard } from './components/EndCard.jsx'
 import { GameMenu, MenuButton } from './components/GameMenu.jsx'
 import { formatMatchStatus, getMatchAlert, getWinner } from './game/matchAlert.js'
@@ -98,6 +99,7 @@ export default function App() {
   const [orientation, setOrientation] = useState(initialSettings.playerColor)
   const [playerColor, setPlayerColor] = useState(initialSettings.playerColor)
   const [thinking, setThinking] = useState(false)
+  const [botFailed, setBotFailed] = useState(false)
   const [activeCapture, setActiveCapture] = useState(null)
   const [activeMove, setActiveMove] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
@@ -140,6 +142,7 @@ export default function App() {
     setActiveMove(cleared.activeMove)
     setCopyStatus(cleared.copyStatus)
     setThinking(cleared.thinking)
+    setBotFailed(false)
     setPendingPromotion(null)
     laterCue.current = null
     presentationGate.clear()
@@ -335,6 +338,7 @@ export default function App() {
     } catch (error) {
       if (botRequestGuard.isCurrent(requestVersion)) {
         console.error('Stockfish error:', error)
+        setBotFailed(true)
       }
     } finally {
       if (botRequestGuard.isCurrent(requestVersion)) setThinking(false)
@@ -347,6 +351,11 @@ export default function App() {
       () => makeBotMove(requestVersion),
       100,
     )
+  }
+
+  const retryBotMove = () => {
+    setBotFailed(false)
+    scheduleBotMove()
   }
 
   // Restored bot + Black: White (bot) moves first after reload.
@@ -538,7 +547,7 @@ export default function App() {
     flip: () => setOrientation((current) => (current === 'w' ? 'b' : 'w')),
     clearSelection,
     hasSelection: Boolean(selected),
-    modalOpen: Boolean(pendingPromotion) || menuOpen,
+    modalOpen: Boolean(pendingPromotion) || menuOpen || botFailed,
   }
 
   const pgnExportMeta = () => ({
@@ -691,6 +700,10 @@ export default function App() {
           onMenu={() => setMenuOpen(true)}
           onRematch={startNewGame}
         />
+      ) : null}
+
+      {botFailed && !gameOver && !animating && !menuOpen ? (
+        <BotFailedCard onMenu={() => setMenuOpen(true)} onRetry={retryBotMove} />
       ) : null}
 
       {menuOpen ? (

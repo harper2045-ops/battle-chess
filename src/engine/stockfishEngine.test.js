@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 class MockWorker {
   static instances = []
@@ -6,6 +6,7 @@ class MockWorker {
   constructor(url) {
     this.url = url
     this.listeners = new Set()
+    this.errorListeners = new Set()
     this.messages = []
     this.terminated = false
     MockWorker.instances.push(this)
@@ -13,10 +14,12 @@ class MockWorker {
 
   addEventListener(type, listener) {
     if (type === 'message') this.listeners.add(listener)
+    if (type === 'error') this.errorListeners.add(listener)
   }
 
   removeEventListener(type, listener) {
     if (type === 'message') this.listeners.delete(listener)
+    if (type === 'error') this.errorListeners.delete(listener)
   }
 
   postMessage(message) {
@@ -28,6 +31,10 @@ class MockWorker {
     this.listeners.clear()
   }
 
+  crash(message) {
+    for (const listener of [...this.errorListeners]) listener({ message })
+  }
+
   emit(message) {
     for (const listener of [...this.listeners]) {
       listener({ data: message })
@@ -35,11 +42,60 @@ class MockWorker {
   }
 }
 
+const answer = (status, type) => ({ status, headers: new Headers({ 'content-type': type }) })
+
 describe('Stockfish engine', () => {
   beforeEach(() => {
     vi.resetModules()
     MockWorker.instances = []
     vi.stubGlobal('Worker', MockWorker)
+    vi.stubGlobal('fetch', vi.fn(async () => answer(200, 'application/wasm')))
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('gives up at once when the engine script is missing, and a retry starts a fresh one', async () => {
+    const { getStockfishMove } = await import('./stockfishEngine.js')
+    const lost = getStockfishMove('fen')
+    MockWorker.instances[0].crash()
+    await expect(lost).rejects.toThrow('failed to load')
+    expect(MockWorker.instances[0].terminated).toBe(true)
+
+    const retried = getStockfishMove('fen')
+    MockWorker.instances[1].emit('bestmove e2e4')
+    await expect(retried).resolves.toBe('e2e4')
+  })
+
+  it.each([
+    ['missing', async () => answer(404, 'text/plain')],
+    ['answered with a web page', async () => answer(200, 'text/html')],
+    ['unreachable', async () => { throw new TypeError('offline') }],
+  ])('gives up quickly when the engine data is %s', async (_, reply) => {
+    vi.stubGlobal('fetch', vi.fn(reply))
+    const { MISSING_DATA_LIMIT_MS, getStockfishMove } = await import('./stockfishEngine.js')
+    const lost = expect(getStockfishMove('fen')).rejects.toThrow('did not answer')
+    await vi.advanceTimersByTimeAsync(MISSING_DATA_LIMIT_MS + 1)
+    await lost
+  })
+
+  it('waits for a slow engine as long as it keeps talking, but not for ever', async () => {
+    const { SILENCE_LIMIT_MS, getStockfishMove } = await import('./stockfishEngine.js')
+    const slow = getStockfishMove('fen')
+    const [worker] = MockWorker.instances
+    for (let step = 0; step < 3; step += 1) {
+      await vi.advanceTimersByTimeAsync(SILENCE_LIMIT_MS - 1)
+      worker.emit('info depth 1')
+    }
+    worker.emit('bestmove e2e4')
+    await expect(slow).resolves.toBe('e2e4')
+
+    const dead = expect(getStockfishMove('fen')).rejects.toThrow('did not answer')
+    await vi.advanceTimersByTimeAsync(SILENCE_LIMIT_MS + 1)
+    await dead
   })
 
   it('sends the position and requested depth, then resolves a bot move', async () => {

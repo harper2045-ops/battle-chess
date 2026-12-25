@@ -14,10 +14,12 @@ import {
   quietMoveDuration,
   stepAside,
 } from '../battle/moveAnimation.js'
+import { unitKey } from '../battle/units.js'
 import { FantasyPiece } from './FantasyPiece.jsx'
 import { BoardStage } from './BoardStage.jsx'
 import { useBoardWood } from './useBoardWood.js'
 import { BoardFight } from './BoardFight.jsx'
+import { FightGuard } from './FightGuard.jsx'
 import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
 import {
   isLastMoveSquare,
@@ -182,11 +184,16 @@ function ProceduralPiece({ piece, selected = false }) {
   )
 }
 
+/** A unit of the army, or a plain chess piece while its model loads or if it can't. */
 function Piece({ piece, selected = false, action = 'idle', yaw }) {
+  const plain = <ProceduralPiece piece={piece} selected={selected} />
+  // Keyed by unit, so a plain stand-in never sticks to a square another piece moves onto.
   return (
-    <Suspense fallback={<ProceduralPiece piece={piece} selected={selected} />}>
-      <FantasyPiece piece={piece} selected={selected} action={action} yaw={yaw} />
-    </Suspense>
+    <FightGuard key={unitKey(piece)} fallback={plain}>
+      <Suspense fallback={plain}>
+        <FantasyPiece piece={piece} selected={selected} action={action} yaw={yaw} />
+      </Suspense>
+    </FightGuard>
   )
 }
 
