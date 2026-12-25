@@ -16,21 +16,14 @@ Mac through AssetFurnace:
 How they were made: `docs/design/2026-10-29-battle-chess-1988-redesign.md` and
 `scripts/assets/`.
 
-## King’s Gambit — Ivory Kingdom 3D pieces
+## King’s Gambit — piece sizing
 
-The animated fantasy pieces under `public/models/kings-gambit-ivory/` come from
-**King’s Gambit** (medieval 3D chess) by [ainan9274](https://github.com/ainan9274):
+The code that sizes and centres the pieces on the board
+(`src/components/ivoryNormalize.js`) follows **King’s Gambit** (medieval 3D
+chess) by [ainan9274](https://github.com/ainan9274):
 
 - Repository: [ainan9274/rork-medieval-3d-chess](https://github.com/ainan9274/rork-medieval-3d-chess)
-- Army: Ivory Kingdom (king, queen, mage, knight, guardian, footman)
 - License: **MIT** (see the upstream repository)
 
-Earlier builds loaded the rigged GLBs and separate animation GLBs locally; clip
-binding follows the same approach documented in the upstream README
-(`rigged` mesh + renamed clips from per-anim GLBs).
-
-## Previously used — Quaternius RPG Character Pack
-
-Earlier builds used the CC0 Quaternius RPG Character Pack under
-`public/models/quaternius/`. Those files may still be present for reference;
-the live board now uses the generated armies above.
+Earlier builds also used its Ivory Kingdom models, and before that the CC0
+Quaternius RPG Character Pack. Neither is in the project any more.
