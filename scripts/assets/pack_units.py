@@ -25,8 +25,8 @@ MOVES = ["attack", "hit", "death", "walk", "fight"]  # fight: make_fight_clips.p
 # One-off fights (make_signature_moves.py): the rook golem eats the queen and
 # smashes the pawn, the knight who loses his limbs, the king who shoots the bishop,
 # the bishop who knights the knight, the queen who putts the golem off the board, and
-# the pawn whose shield turns the queen to stone. oath: a pawn kneels to be promoted.
-EXTRA = {"r": ["eat", "smash", "shrunk"], "p": ["poke", "mirror", "oath"], "q": ["struggle", "putt", "petrify"], "n": ["duel", "limbless", "kneel"],
+# the pawn whose shield turns the queen to stone. hex, hexed: two queens duel with magic. oath: a pawn kneels to be promoted.
+EXTRA = {"r": ["eat", "smash", "shrunk"], "p": ["poke", "mirror", "oath"], "q": ["struggle", "putt", "petrify", "hex", "hexed"], "n": ["duel", "limbless", "kneel"],
          "k": ["shoot"], "b": ["flourish", "dub"]}
 # Everyday fights (make_brawls.py): the winner's side, and how each piece loses to each other.
 for winner, victims in {"p": "pnbrqk", "n": "pbrqk", "b": "pnbrqk", "r": "nbrk", "k": "pnrq"}.items():

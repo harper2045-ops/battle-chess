@@ -183,11 +183,11 @@ const PUFFS = 14
 const DUST_TIME = 1.5
 
 /** Grey clouds that roll out from the heap and fade. */
-function buildDust(target, floor) {
+export function buildDust(target, floor, color = '#b3a998') {
   const group = new Group()
   const texture = glowTexture()
   const puffs = Array.from({ length: PUFFS }, (_, index) => {
-    const material = new SpriteMaterial({ map: texture, color: '#b3a998', transparent: true, depthWrite: false })
+    const material = new SpriteMaterial({ map: texture, color, transparent: true, depthWrite: false })
     const sprite = new Sprite(material)
     group.add(sprite)
     return { sprite, material, round: index * 2.39996, far: 0.2 + 0.28 * ((index * 5) % PUFFS) / PUFFS, high: 0.06 + 0.3 * ((index * 3) % PUFFS) / PUFFS }

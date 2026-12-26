@@ -16,8 +16,10 @@ AssetFurnace's own retarget, like every other move:
   shrunk    the golem grabs at her, wonders at his hands, throws a tantrum and is hit
   mirror    the pawn hides behind his shield, peeks, pokes the statue and jumps when it breaks
   petrify   the queen laughs, casts, and freezes when her own spell comes back
+  hex       the winning queen of a magic duel, nearly beaten, who then inspects the frog
+  hexed     the losing queen, who gloats too early
   oath      a promoted pawn turns round, kneels and bows his head (crowning.js)
-duel and limbless share one clock; so do smash and poke, shoot and flourish, dub and kneel, putt and shrunk, and mirror and petrify. The limbs themselves come off in the game (limbs.js).
+duel and limbless share one clock; so do smash and poke, shoot and flourish, dub and kneel, putt and shrunk, mirror and petrify, and hex and hexed. The limbs themselves come off in the game (limbs.js).
 Key poses rather than Kimodo because the fists must close where the queen is, at a known
 moment. Only the CPU is used. Run with AssetFurnace's venv:
     ~/image-to-3dlab/.venv/bin/python scripts/assets/make_signature_moves.py [duel,limbless]
@@ -808,6 +810,62 @@ def petrify(body):
                         hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
 
 
+# --- Two queens duel with magic -------------------------------------------------------------
+
+LOCK, LOSING, EVEN, TURNED_TO, STAMP, HEX_END = 1.7, 2.7, 3.3, 4.4, 7.4, 8.6
+
+HEXING = {"right": (-0.26, 1.24, 0.36), "head": (0.05, 0.75, 0.65), "left": (0.20, 1.30, 0.50), "fingers": (0, 0.9, 0.5),
+          "thumb": (-1, 0, 0), "lean": 8, "nod": 2, "yaw": 0, "look": 0, "hips": (0, -0.08, 0.02),
+          "lfoot": (0.14, 0, 0.18), "rfoot": (-0.15, 0, -0.16)}
+OVERPOWERED = {"right": (-0.28, 1.26, 0.18), "head": (0.0, 0.95, 0.2), "left": (0.22, 1.34, 0.32), "lean": -16, "nod": 10, "hips": (0, -0.18, -0.08)}
+PRESSING = {"right": (-0.24, 1.26, 0.46), "head": (0.05, 0.65, 0.75), "left": (0.18, 1.36, 0.58), "lean": 16, "hips": (0, -0.10, 0.08)}
+HEX = {
+    0.0: {}, 0.35: {**ON_HIP, "nod": -12}, 0.8: {"nod": -14, "look": 12},
+    1.25: {**WIND, "left": (0.30, 1.30, 0.20)}, LOCK - 0.12: {}, LOCK: HEXING,
+    LOSING - 0.2: OVERPOWERED, LOSING + 0.15: {**OVERPOWERED, "hips": (0, -0.24, -0.10), "lean": -20},
+    # Oh no you don't.
+    EVEN: HEXING, EVEN + 0.35: {}, TURNED_TO: PRESSING, TURNED_TO + 0.35: {},
+    # Where has she gone? Bends down for a look.
+    5.1: {**REGAL, "nod": 6}, 5.6: {**REGAL, "lean": 30, "nod": 24, "hips": (0, -0.05, -0.05), "left": (0.20, 0.80, 0.34)}, 6.05: {},
+    6.3: {**REGAL, "left": (0.05, 1.46, 0.24), "fingers": (-0.7, 0.7, 0), "thumb": (0, 0.7, 0.7), "lean": -6, "nod": 6},
+    6.4: {"nod": 14}, 6.5: {"nod": 4}, 6.6: {"nod": 14}, 6.7: {"nod": 4}, 6.8: {"nod": 12},
+    # Shoo!
+    STAMP - 0.3: {**REGAL, "right": (-0.30, 1.42, 0.34), "lean": -4, "nod": 10}, STAMP - 0.12: {},
+    STAMP: {"right": (-0.30, 1.02, 0.38), "lean": 8, "nod": 18}, STAMP + 0.35: {},
+    8.0: {**REGAL, "nod": -10}, HEX_END: dict(REGAL),
+}
+HEXED = {
+    0.0: {}, 0.5: {**ON_HIP, "nod": -10, "look": -10}, 0.95: {},
+    1.25: {**WIND, "left": (0.30, 1.30, 0.20)}, LOCK - 0.12: {}, LOCK: HEXING,
+    LOSING - 0.2: PRESSING, LOSING + 0.15: {**PRESSING, "lean": 20},
+    EVEN: HEXING, EVEN + 0.35: {"lean": 2},
+    TURNED_TO - 0.3: OVERPOWERED,
+    TURNED_TO: {**OVERPOWERED, "lean": -26, "hips": (0, -0.26, -0.12), "left": (0.42, 1.50, 0.26), "right": (-0.42, 1.44, 0.14), "nod": -6},
+    HEX_END: {},
+}
+
+
+def witch(body, keys, trembling):
+    at = follow(keys, REGAL)
+    for t in np.arange(0, HEX_END + 1e-6, 1 / FPS):
+        k = at(t)
+        if LOCK < t < trembling:  # Both strain against it.
+            k["right"] = k["right"] + 0.012 * np.sin(2 * np.pi * t * 9) * Y
+            k["left"] = k["left"] + 0.014 * np.sin(2 * np.pi * t * 8 + 1) * Y
+        ankles = [body.rest[J[s + "Foot"]] * Y + k[name] for s, name in (("Left", "lfoot"), ("Right", "rfoot"))]
+        turns = [grip(FIST, k["fingers"], k["thumb"]), grip(STAFF, k["head"], X)]
+        yield body.pose(body.rest[0] + k["hips"], k["lean"][0], k["nod"][0], [k["left"], k["right"]], [-X, X], ankles,
+                        hip_turn=turn(Y, k["yaw"][0]), look=k["look"][0], hand_turns=turns, foot_turn=np.eye(3))
+
+
+def hex_(body):
+    yield from witch(body, HEX, TURNED_TO + 0.3)
+
+
+def hexed(body):
+    yield from witch(body, HEXED, TURNED_TO)
+
+
 # --- The pawn kneels to be promoted ---------------------------------------------------------
 
 TURNED, KNELT, OATH_END = 0.7, 1.25, 2.4
@@ -845,7 +903,7 @@ CLIPS_BY_NAME = {"eat": (eat, "r"), "struggle": (struggle, "q"), "duel": (duel, 
                  "shoot": (shoot, "k"), "flourish": (flourish, "b"), "dub": (dub, "b"), "kneel": (kneel, "n"),
                  "putt": (putt, "q"), "shrunk": (shrunk, "r"),
                  "mirror": (mirror, "p"), "petrify": (petrify, "q"),
-                 "oath": (oath, "p")}
+                 "oath": (oath, "p"), "hex": (hex_, "q"), "hexed": (hexed, "q")}
 
 
 def main():
@@ -879,6 +937,8 @@ def main():
                                   "putt": {"duration": PUTT_END, "casts": CASTS, "zaps": ZAPS, "charge": CHARGE, "putt": PUTT},
                                   "mirror": {"duration": MIRROR_END, "cast": CAST, "bounce": BOUNCE, "struck": STRUCK,
                                              "creep": CREEP, "nudge": NUDGE, "crumble": CRUMBLE},
+                                  "hex": {"duration": HEX_END, "lock": LOCK, "losing": LOSING, "even": EVEN,
+                                          "changed": TURNED_TO, "stamp": STAMP},
                                   "oath": {"duration": OATH_END, "turned": TURNED, "knelt": KNELT},
                                   "hands": {u: {s: HANDS[u][s] for s in ("left", "right")}
                                             for u in ("w_r", "b_r", "w_k", "b_k")}}, indent=2) + "\n")

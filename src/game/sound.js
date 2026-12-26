@@ -15,6 +15,8 @@ export const SOUND_KINDS = Object.freeze({
   gameOver: 'gameOver',
   promotion: 'promotion',
   promoted: 'promoted',
+  beam: 'beam',
+  croak: 'croak',
 })
 
 /** Fetches one battle recording. */
@@ -122,6 +124,21 @@ const RECIPES = {
   },
   [SOUND_KINDS.promoted]: (audio) => {
     for (const frequency of [784, 988, 1175]) scheduleTone(audio, { frequency, duration: 1.3, gain: 0.03 })
+  },
+  // One throb of two queens' magic pushing against each other.
+  [SOUND_KINDS.beam]: (audio) => {
+    scheduleTone(audio, { frequency: 110, duration: 0.6, type: 'triangle', gain: 0.05 })
+    scheduleTone(audio, { frequency: 333, duration: 0.5, gain: 0.018 })
+    scheduleTone(audio, { frequency: 338, duration: 0.5, gain: 0.018 })
+  },
+  // Rrr-bit.
+  [SOUND_KINDS.croak]: (audio) => {
+    for (let pulse = 0; pulse < 7; pulse += 1) {
+      scheduleTone(audio, { frequency: 150 + pulse * 6, start: pulse * 0.028, duration: 0.04, type: 'square', gain: 0.035 })
+    }
+    for (let pulse = 0; pulse < 5; pulse += 1) {
+      scheduleTone(audio, { frequency: 230 + pulse * 22, start: 0.24 + pulse * 0.024, duration: 0.035, type: 'square', gain: 0.035 })
+    }
   },
   [SOUND_KINDS.gameOver]: (audio) => {
     scheduleTone(audio, {

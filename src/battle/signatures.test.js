@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { squareToWorld } from './captureAnimation.js'
-import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, GOLEM_SIZES, PUTT_DISTANCE, WARY, duelPose, knightingPose, mealPose, mirrorPose, planDuel, planKnighting, planMeal, planMirror, planPutt, planShooting, planSmash, puttPose, shootingPose, signatureFor, smashPose } from './signatures.js'
+import { DRIVEN, DUB_DISTANCE, DUEL_DISTANCE, GOLEM_GROWTH, GOLEM_SIZES, HEX_DISTANCE, PUTT_DISTANCE, WARY, duelPose, hexPose, knightingPose, mealPose, mirrorPose, planDuel, planHex, planKnighting, planMeal, planMirror, planPutt, planShooting, planSmash, puttPose, shootingPose, signatureFor, smashPose } from './signatures.js'
 import timing from './signatureTiming.json'
 
 const REACH = 0.5
@@ -19,7 +19,7 @@ describe('signature fights', () => {
     for (const a of 'pnbrqk') {
       for (const d of 'pnbrqk') {
         const kind = signatureFor({ attacker: { type: a }, defender: { type: d } })
-        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub', qr: 'putt', pq: 'mirror' }[a + d] ?? null)
+        expect(kind).toBe({ rq: 'eat', rp: 'smash', nn: 'duel', kb: 'shoot', bn: 'dub', qr: 'putt', pq: 'mirror', qq: 'hex' }[a + d] ?? null)
       }
     }
   })
@@ -298,5 +298,42 @@ describe("the pawn's shield turns the queen to stone", () => {
       last = next
     }
     expect(planMirror(event, { mode: 'short', reach: REACH }).duration).toBeLessThan(plan.duration / 1.5)
+  })
+})
+
+describe('one queen turns another into a frog', () => {
+  const capture = (from, to, color) => ({ ...meal(from, to, color), attacker: { type: 'q', color } })
+
+  it('has its moments in order', () => {
+    const { lock, losing, even, changed, stamp, duration } = timing.hex
+    const moments = [0, lock, losing, even, changed, stamp, duration]
+    expect([...moments].sort((x, y) => x - y)).toEqual(moments)
+  })
+
+  it.each([['d1', 'd8', 'w'], ['d5', 'd4', 'b'], ['a1', 'c3', 'w']])('nearly loses, then wins: %s to %s', (from, to, color) => {
+    const plan = planHex(capture(from, to, color))
+    const start = hexPose(plan, 0)
+    expect(flat(start.attacker.position, squareToWorld(from))).toBeCloseTo(0)
+    expect(start).toMatchObject({
+      defender: { action: 'idle', visible: true }, magic: { gather: 0, strength: 0, burst: 0 }, frog: { visible: false },
+    })
+    const apart = Math.min(HEX_DISTANCE, flat(squareToWorld(from), squareToWorld(to)))
+    expect(flat(hexPose(plan, plan.lockAt).attacker.position, squareToWorld(to))).toBeCloseTo(apart)
+    const pushes = Array.from({ length: 200 }, (_, i) =>
+      hexPose(plan, plan.lockAt + ((plan.changedAt - plan.lockAt) * i) / 199).magic.push)
+    expect(Math.min(...pushes)).toBeLessThan(-0.5)
+    expect(pushes.at(-1)).toBeCloseTo(1)
+    pushes.slice(1).forEach((push, i) => expect(Math.abs(push - pushes[i])).toBeLessThan(0.05))
+
+    expect(hexPose(plan, plan.changedAt)).toMatchObject({ defender: { visible: false }, magic: { strength: 0 }, frog: { visible: true, leap: 0 } })
+    expect(hexPose(plan, plan.goneAt).frog.visible).toBe(false)
+    const end = hexPose(plan, plan.duration)
+    expect(flat(end.attacker.position, squareToWorld(to))).toBeCloseTo(0)
+    expect(end.frog.puff).toBe(1)
+  })
+
+  it('is quicker in short mode', () => {
+    const event = capture('d1', 'd5', 'w')
+    expect(planHex(event, { mode: 'short' }).duration).toBeLessThan(planHex(event).duration / 1.5)
   })
 })

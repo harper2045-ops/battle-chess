@@ -82,6 +82,14 @@
     "nudge": 5.2,
     "crumble": 6.4
   },
+  "hex": {
+    "duration": 8.6,
+    "lock": 1.7,
+    "losing": 2.7,
+    "even": 3.3,
+    "changed": 4.4,
+    "stamp": 7.4
+  },
   "oath": {
     "duration": 2.4,
     "turned": 0.7,
