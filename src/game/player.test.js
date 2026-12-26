@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBotTurn } from './player.js'
+import { isBotTurn, isComputerMove } from './player.js'
 
 describe('bot color assignment', () => {
   it('lets the bot open as White when the player chooses Black', () => {
@@ -14,5 +14,13 @@ describe('bot color assignment', () => {
 
   it('never assigns a bot turn in Human vs Human mode', () => {
     expect(isBotTurn('human', 'w', 'b')).toBe(false)
+  })
+
+  it('gives the computer both sides when watching, and only its own otherwise', () => {
+    for (const turn of ['w', 'b']) {
+      expect(isComputerMove('watch', 'w', turn)).toBe(true)
+      expect(isComputerMove('human', 'w', turn)).toBe(false)
+      expect(isComputerMove('bot', 'w', turn)).toBe(turn === 'b')
+    }
   })
 })

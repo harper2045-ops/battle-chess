@@ -34,6 +34,10 @@ describe('PGN export', () => {
         difficulty: 'easy',
       }),
     ).toEqual({ White: 'Bot (Easy)', Black: 'Human' })
+    expect(resolvePgnPlayers({ mode: 'watch', difficulty: 'easy' })).toEqual({
+      White: 'Bot (Easy)',
+      Black: 'Bot (Easy)',
+    })
   })
 
   it('resolves Result for mate, draw, timeout, and ongoing games', () => {
