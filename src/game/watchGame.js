@@ -32,5 +32,5 @@ export function openingMove(played, random = Math.random) {
 
 /** How far ahead Stockfish looks for this one move. */
 export function variedDepth(depth, random = Math.random) {
-  return depth + pick([-2, -1, 0, 1], random)
+  return Math.max(1, depth + pick([-2, -1, 0, 1], random))
 }

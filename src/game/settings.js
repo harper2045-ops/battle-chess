@@ -3,6 +3,8 @@
  * Presentation-only — never affects chess.js legality or outcomes.
  */
 
+import { LEVELS } from './levels.js'
+
 export const SETTINGS_STORAGE_KEY = 'battle-chess-settings'
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -15,11 +17,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
 export const SETTINGS_BATTLES = Object.freeze(['full', 'short', 'fastest', 'off'])
 
 export const SETTINGS_MODES = Object.freeze(['human', 'bot', 'watch'])
-export const SETTINGS_DIFFICULTIES = Object.freeze([
-  'easy',
-  'medium',
-  'hard',
-])
+export const SETTINGS_DIFFICULTIES = Object.freeze(Object.keys(LEVELS))
 export const SETTINGS_PLAYER_COLORS = Object.freeze(['w', 'b'])
 
 /**

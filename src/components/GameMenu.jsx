@@ -1,5 +1,6 @@
 import { useIdle } from '../hooks/useIdle.js'
 import { SHORTCUT_ACTIONS, shortcutHintLabel } from '../game/keyboardShortcuts.js'
+import { LEVELS } from '../game/levels.js'
 import { CreditsPanel } from './CreditsPanel.jsx'
 import { ModalDialog } from './ModalDialog.jsx'
 
@@ -7,7 +8,7 @@ const IDLE_MS = 2500
 
 const MODES = [['human', 'Human vs Human'], ['bot', 'Human vs Bot'], ['watch', 'Computer vs Computer']]
 const COLORS = [['w', 'White'], ['b', 'Black']]
-const DIFFICULTIES = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]
+const DIFFICULTIES = Object.entries(LEVELS).map(([id, { label }]) => [id, label])
 const BATTLES = [['full', 'Normal'], ['short', 'Fast'], ['fastest', 'Fastest'], ['off', 'Off']]
 const ON_OFF = [[true, 'On'], [false, 'Off']]
 
@@ -77,6 +78,14 @@ export function GameMenu({ settings, actions, history, copyStatus, onClose }) {
           type="button"
         >
           Redo
+        </button>
+        <button
+          disabled={!actions.canHint}
+          onClick={actions.hint}
+          title={shortcutHintLabel(SHORTCUT_ACTIONS.hint)}
+          type="button"
+        >
+          Hint
         </button>
         <button
           onClick={actions.flip}

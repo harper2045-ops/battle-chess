@@ -23,5 +23,6 @@ describe('computer vs computer', () => {
   it('looks about as far ahead as the level says', () => {
     expect(variedDepth(5, () => 0)).toBe(3)
     expect(variedDepth(5, () => 0.999)).toBe(6)
+    expect(variedDepth(1, () => 0)).toBe(1)
   })
 })

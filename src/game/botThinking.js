@@ -1,12 +1,8 @@
-const DIFFICULTY_LABELS = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-}
+import { LEVELS } from './levels.js'
 
 /** Human-readable Stockfish difficulty for UI copy. */
 export function formatDifficultyLabel(difficulty) {
-  return DIFFICULTY_LABELS[difficulty] ?? 'Medium'
+  return LEVELS[difficulty]?.label ?? 'Medium'
 }
 
 /**

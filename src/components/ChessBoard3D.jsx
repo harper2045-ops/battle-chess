@@ -22,7 +22,7 @@ import { useBoardWood } from './useBoardWood.js'
 import { BoardFight } from './BoardFight.jsx'
 import { Crowning } from './Crowning.jsx'
 import { FightGuard } from './FightGuard.jsx'
-import { CheckGlow, TurnGlow } from './BoardGlows.jsx'
+import { CheckGlow, HintGlow, TurnGlow } from './BoardGlows.jsx'
 import {
   isLastMoveSquare,
   squareHighlightColor,
@@ -376,6 +376,7 @@ function Scene({
   battleMode,
   checkedSquare,
   turnGlow,
+  hint,
   mateFight,
   onMateFightComplete,
 }) {
@@ -520,6 +521,7 @@ function Scene({
         <CheckGlow square={checkedSquare} reducedMotion={reducedMotion} />
       )}
       {turnGlow && !animating && <TurnGlow color={turnGlow} />}
+      {hint && !animating && <HintGlow hint={hint} />}
     </>
   )
 }
@@ -541,6 +543,7 @@ export function ChessBoard3D({
   battleMode = 'full',
   checkedSquare = null,
   turnGlow = null,
+  hint = null,
   mateFight = null,
   onMateFightComplete,
 }) {
@@ -576,6 +579,7 @@ export function ChessBoard3D({
           battleMode={battleMode}
           checkedSquare={checkedSquare}
           turnGlow={turnGlow}
+          hint={hint}
           mateFight={mateFight}
           onMateFightComplete={onMateFightComplete}
         />
