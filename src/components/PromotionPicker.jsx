@@ -56,7 +56,7 @@ export function PromotionPicker({ color, options, onChoose, onCancel }) {
               ref={index === 0 ? firstChoiceRef : undefined}
               type="button"
             >
-              <img alt="" src={`/portraits/${color}_${choice.type}.jpg`} />
+              <img alt="" src={`${import.meta.env.BASE_URL}portraits/${color}_${choice.type}.jpg`} />
               <span className="promotion-choice__chess">{choice.chessName}</span>
             </button>
           ))}
