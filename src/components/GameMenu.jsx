@@ -5,7 +5,7 @@ import { ModalDialog } from './ModalDialog.jsx'
 
 const IDLE_MS = 2500
 
-const MODES = [['human', 'Human vs Human'], ['bot', 'Human vs Bot']]
+const MODES = [['human', 'Human vs Human'], ['bot', 'Human vs Bot'], ['watch', 'Computer vs Computer']]
 const COLORS = [['w', 'White'], ['b', 'Black']]
 const DIFFICULTIES = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]
 const BATTLES = [['full', 'Normal'], ['short', 'Fast'], ['fastest', 'Fastest'], ['off', 'Off']]
@@ -88,28 +88,31 @@ export function GameMenu({ settings, actions, history, copyStatus, onClose }) {
       </div>
 
       <Choice
-        label="Opponent"
-        note={history.length ? 'Changing opponent or side starts a new game.' : null}
+        label="Players"
+        note={[
+          settings.mode === 'watch' && 'The game waits while this menu is open.',
+          history.length > 0 && 'Changing players or side starts a new game.',
+        ].filter(Boolean).join(' ')}
         onChange={actions.setMode}
         options={MODES}
         value={settings.mode}
       />
       {settings.mode === 'bot' ? (
-        <>
-          <Choice
-            label="You play"
-            onChange={actions.setPlayerColor}
-            options={COLORS}
-            value={settings.playerColor}
-          />
-          <Choice
-            label="Difficulty"
-            onChange={actions.setDifficulty}
-            options={DIFFICULTIES}
-            value={settings.difficulty}
-          />
-        </>
+        <Choice
+          label="You play"
+          onChange={actions.setPlayerColor}
+          options={COLORS}
+          value={settings.playerColor}
+        />
       ) : null}
+      {settings.mode === 'human' ? null : (
+        <Choice
+          label="Difficulty"
+          onChange={actions.setDifficulty}
+          options={DIFFICULTIES}
+          value={settings.difficulty}
+        />
+      )}
       <Choice
         label="Battles"
         note={settings.reducedMotion

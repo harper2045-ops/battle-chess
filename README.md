@@ -5,7 +5,8 @@ Real chess underneath. A cinematic war game on top.
 Battle Chess is a full rules-legal chess game for the browser, inspired by
 Interplay's 1988 *Battle Chess*. Two medieval fantasy armies walk across a
 wooden 3D board, and when one piece takes another they fight it out right there
-on the squares. Play a friend at the same computer, or the computer itself.
+on the squares. Play a friend at the same computer, play the computer, or watch it
+play itself.
 
 ![The full board at the start of a game: the ivory army in front, the dark steel army at the back](./docs/images/board.jpg)
 
@@ -32,6 +33,8 @@ on the squares. Play a friend at the same computer, or the computer itself.
 - **Battle speeds:** Normal, Fast, Fastest or Off. You can also skip any fight.
 - **Human vs Human or Human vs Bot**, playing either side, with Easy, Medium and
   Hard [Stockfish](https://stockfishchess.org/).
+- **Computer vs Computer:** sit back and watch the two armies fight a whole game. The
+  menu pauses it.
 - **Sound and music**, each with its own switch.
 - **Undo, redo, flip board**, and copy or download the game as PGN (the standard
   text format for chess games).

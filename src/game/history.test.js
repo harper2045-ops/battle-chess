@@ -65,6 +65,7 @@ describe('game history', () => {
     history.recordMove()
 
     expect(history.canUndo('bot', 'b')).toBe(false)
+    expect(history.canUndo('watch')).toBe(false)
     expect(history.undo('bot', 'b')).toBe(0)
     expect(chess.history()).toEqual(['e4'])
   })

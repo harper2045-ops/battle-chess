@@ -610,7 +610,7 @@ close to the 1988 game as possible.
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
-| Suggest Move, Force Move, Replay, computer vs computer, 2D board, set up board, 10 levels | Undo, redo, three levels, two players or bot |
+| Suggest Move, Force Move, Replay, computer vs computer, 2D board, set up board, 10 levels | Undo, redo, three levels, two players, bot, or computer vs computer |
 
 Not confirmed by any source read: whether pieces stepped aside for knights, the original's
 board colours, and how plain check was animated.
@@ -760,6 +760,18 @@ staff; the frog leaps up in fright and is gone in a puff.
 - Motions: `hex` (winner) and `hexed` (loser) in `make_signature_moves.py`, on one shared clock.
   `duelLight.js` draws the magic, `frog.js` builds the frog from simple shapes (no model file).
 - Two new sounds made on the spot, a throb while they push and a croak; the rest are existing ones.
+
+### Computer vs Computer (2026-12-25)
+
+A third choice under "Players" in the menu (was "Opponent"), as in the 1988 game. Stockfish plays
+both sides at the chosen level, and every move waits for the walk or fight before it.
+
+- Stockfish answers the same position the same way each time, so `src/game/watchGame.js` starts
+  each game with a random known opening and varies the search depth a little per move.
+- Opening the menu pauses the game; closing it carries on, also after a reload. The board can't
+  be clicked and undo is off, since the computer would just move again.
+- In simulated games, Easy ended in checkmate in 43 of 69; Medium in 10 of 27; all four on Hard
+  were draws. A game is usually 80 to 170 single moves with about 20 to 30 captures.
 
 ### Promotion on the board (2026-12-25)
 

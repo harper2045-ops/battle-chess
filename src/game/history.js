@@ -10,6 +10,7 @@ function canUndo(chess, mode, playerColor) {
   const plyCount = chess.history().length
   return !(
     plyCount === 0 ||
+    mode === 'watch' ||
     (mode === 'bot' && playerColor === 'b' && plyCount === 1)
   )
 }

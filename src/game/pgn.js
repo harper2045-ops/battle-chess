@@ -23,12 +23,13 @@ export function resolvePgnPlayers({
   playerColor = 'w',
   difficulty = 'medium',
 } = {}) {
-  if (mode !== 'bot') {
+  if (mode !== 'bot' && mode !== 'watch') {
     return { White: 'Human', Black: 'Human' }
   }
 
   const label = difficulty[0].toUpperCase() + difficulty.slice(1)
   const bot = `Bot (${label})`
+  if (mode === 'watch') return { White: bot, Black: bot }
   return playerColor === 'w'
     ? { White: 'Human', Black: bot }
     : { White: bot, Black: 'Human' }

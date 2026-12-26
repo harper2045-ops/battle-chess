@@ -30,7 +30,8 @@ import {
 } from './game/boardSignals.js'
 import { getLastMove } from './game/lastMove.js'
 import { copyPgn, createPgnFilename, getGamePgn } from './game/pgn.js'
-import { isBotTurn } from './game/player.js'
+import { isBotTurn, isComputerMove } from './game/player.js'
+import { openingMove, variedDepth } from './game/watchGame.js'
 import { createClockController } from './game/clock.js'
 import { useGameClock } from './hooks/useGameClock.js'
 import { useMusic } from './hooks/useMusic.js'
@@ -314,7 +315,7 @@ export default function App() {
   const makeBotMove = async (requestVersion) => {
     if (
       !botRequestGuard.isCurrent(requestVersion) ||
-      !isBotTurn(
+      !isComputerMove(
         modeRef.current,
         playerColorRef.current,
         chess.turn(),
@@ -327,10 +328,11 @@ export default function App() {
     setThinking(true)
 
     try {
-      const bestMove = await getStockfishMove(
-        chess.fen(),
-        depthMap[difficulty],
-      )
+      const watching = modeRef.current === 'watch'
+      const depth = depthMap[difficulty]
+      const opening = watching ? openingMove(chess.history()) : null
+      const bestMove = opening ??
+        await getStockfishMove(chess.fen(), watching ? variedDepth(depth) : depth)
 
       // The bot thinks during the player's move or fight, but never cuts it short.
       if (presentationGate.isBusy()) {
@@ -346,7 +348,7 @@ export default function App() {
         return
       }
 
-      const result = chess.move({
+      const result = chess.move(opening ?? {
         from: bestMove.slice(0, 2),
         to: bestMove.slice(2, 4),
         promotion: bestMove.length > 4 ? bestMove[4] : 'q',
@@ -373,8 +375,20 @@ export default function App() {
 
   const retryBotMove = () => {
     setBotFailed(false)
-    scheduleBotMove()
+    if (mode !== 'watch') scheduleBotMove()
   }
+
+  // Computer vs Computer: every new position asks for the next move, unless the menu is open.
+  const watchedFen = chess.isGameOver() ? null : chess.fen()
+  useEffect(() => {
+    if (mode !== 'watch' || !watchedFen || menuOpen || botFailed) return undefined
+    scheduleBotMove()
+    return () => {
+      // A change of mode has already cancelled this move, and may have asked for a new one.
+      if (modeRef.current === 'watch') invalidateBotMove()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one request per position
+  }, [mode, watchedFen, menuOpen, botFailed])
 
   // After a reload it may be the bot's turn: a new game as Black, or a saved one.
   useEffect(() => {
@@ -425,6 +439,7 @@ export default function App() {
   const handleClick = (square) => {
     if (
       thinking ||
+      mode === 'watch' ||
       chess.isGameOver() ||
       matchResult ||
       pendingPromotion
@@ -689,7 +704,7 @@ export default function App() {
         lastMove={lastMove}
         activeCapture={activeCapture}
         activeMove={activeMove}
-        disabled={thinking || gameOver || Boolean(pendingPromotion)}
+        disabled={thinking || mode === 'watch' || gameOver || Boolean(pendingPromotion)}
         feedback={matchFeedback}
         onSquareClick={handleClick}
         onBlow={playBlow}
