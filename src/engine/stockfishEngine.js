@@ -36,8 +36,11 @@ async function isDataMissing() {
   }
 }
 
-/** Resolves to a move. A broken engine is thrown away, so asking again starts a fresh one. */
-export function getStockfishMove(fen, depth = 10) {
+/**
+ * Resolves to a move. A broken engine is thrown away, so asking again starts a fresh one.
+ * @param {{ skill?: number, moveTime?: number }} [limits] see game/levels.js
+ */
+export function getStockfishMove(fen, depth = 10, { skill = 20, moveTime } = {}) {
   return new Promise((resolve, reject) => {
     cancelStockfishMove()
 
@@ -103,7 +106,9 @@ export function getStockfishMove(fen, depth = 10) {
       })
     }
 
+    // Always sent: the same engine answers for every level and for hints.
+    engine.postMessage(`setoption name Skill Level value ${skill}`)
     engine.postMessage(`position fen ${fen}`)
-    engine.postMessage(`go depth ${depth}`)
+    engine.postMessage(`go depth ${depth}${moveTime ? ` movetime ${moveTime}` : ''}`)
   })
 }

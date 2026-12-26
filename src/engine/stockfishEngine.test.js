@@ -107,6 +107,7 @@ describe('Stockfish engine', () => {
 
     expect(worker.url).toBe('/stockfish/stockfish-18-lite-single.js')
     expect(worker.messages).toEqual([
+      'setoption name Skill Level value 20',
       `position fen ${fen}`,
       'go depth 15',
     ])
@@ -116,6 +117,19 @@ describe('Stockfish engine', () => {
 
     await expect(movePromise).resolves.toBe('e7e8q')
     expect(worker.listeners.size).toBe(0)
+  })
+
+  it('can play weaker or stop thinking after a while', async () => {
+    const { getStockfishMove } = await import('./stockfishEngine.js')
+    const movePromise = getStockfishMove('fen', 22, { skill: 3, moveTime: 5000 })
+    const [worker] = MockWorker.instances
+    expect(worker.messages).toEqual([
+      'setoption name Skill Level value 3',
+      'position fen fen',
+      'go depth 22 movetime 5000',
+    ])
+    worker.emit('bestmove e2e4')
+    await expect(movePromise).resolves.toBe('e2e4')
   })
 
   it('uses the default depth and rejects when Stockfish has no move', async () => {

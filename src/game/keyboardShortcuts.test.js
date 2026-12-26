@@ -67,7 +67,9 @@ describe('resolveKeyboardShortcut', () => {
     ).toBe(SHORTCUT_ACTIONS.redo)
   })
 
-  it('maps F to flip and Escape to clear selection', () => {
+  it('maps F to flip, H to a hint and Escape to clear selection', () => {
+    expect(resolveKeyboardShortcut(keyEvent({ key: 'h' }))).toBe(SHORTCUT_ACTIONS.hint)
+    expect(resolveKeyboardShortcut(keyEvent({ key: 'h', metaKey: true }))).toBe(null)
     expect(resolveKeyboardShortcut(keyEvent({ key: 'f' }))).toBe(
       SHORTCUT_ACTIONS.flip,
     )
@@ -112,6 +114,7 @@ describe('shortcutHintLabel', () => {
     expect(shortcutHintLabel(SHORTCUT_ACTIONS.undo)).toBe('Ctrl or ⌘ Z')
     expect(shortcutHintLabel(SHORTCUT_ACTIONS.redo)).toBe('Ctrl or ⌘ Y')
     expect(shortcutHintLabel(SHORTCUT_ACTIONS.flip)).toBe('F')
+    expect(shortcutHintLabel(SHORTCUT_ACTIONS.hint)).toBe('H')
     expect(shortcutHintLabel(SHORTCUT_ACTIONS.clearSelection)).toBe('Escape')
     expect(shortcutHintLabel('nope')).toBe('')
   })

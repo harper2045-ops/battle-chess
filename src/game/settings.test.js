@@ -35,6 +35,7 @@ describe('normalizeSettings', () => {
 
   it('keeps known values and replaces unknowns', () => {
     expect(normalizeSettings({ mode: 'watch' }).mode).toBe('watch')
+    expect(normalizeSettings({ difficulty: 'beginner' }).difficulty).toBe('beginner')
     expect(
       normalizeSettings({
         mode: 'bot',

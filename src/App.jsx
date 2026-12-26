@@ -31,6 +31,8 @@ import {
 import { getLastMove } from './game/lastMove.js'
 import { copyPgn, createPgnFilename, getGamePgn } from './game/pgn.js'
 import { isBotTurn, isComputerMove } from './game/player.js'
+import { createHint } from './game/hint.js'
+import { LEVELS, carelessMove } from './game/levels.js'
 import { openingMove, variedDepth } from './game/watchGame.js'
 import { createClockController } from './game/clock.js'
 import { useGameClock } from './hooks/useGameClock.js'
@@ -63,11 +65,7 @@ import {
 import { restoreSavedGame, writeSavedGame } from './game/savedGame.js'
 import './play-screen.css'
 
-const depthMap = {
-  easy: 5,
-  medium: 10,
-  hard: 15,
-}
+const HINT_DEPTH = 15
 
 /** How long the board shows a finished fight or move before the bot replies. */
 const BOT_REPLY_PAUSE_MS = 300
@@ -107,6 +105,8 @@ export default function App() {
   const [playerColor, setPlayerColor] = useState(initialSettings.playerColor)
   const [thinking, setThinking] = useState(false)
   const [botFailed, setBotFailed] = useState(false)
+  const [hint, setHint] = useState(null)
+  const [hintFailed, setHintFailed] = useState(false)
   const [activeCapture, setActiveCapture] = useState(null)
   const [activeMove, setActiveMove] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
@@ -153,6 +153,8 @@ export default function App() {
     setCopyStatus(cleared.copyStatus)
     setThinking(cleared.thinking)
     setBotFailed(false)
+    setHint(null)
+    setHintFailed(false)
     setPendingPromotion(null)
     laterCue.current = null
     presentationGate.clear()
@@ -220,6 +222,7 @@ export default function App() {
     undo: () => {},
     redo: () => {},
     flip: () => {},
+    hint: () => {},
     clearSelection: () => {},
     hasSelection: false,
     modalOpen: false,
@@ -239,6 +242,7 @@ export default function App() {
       if (action === SHORTCUT_ACTIONS.undo) handlers.undo()
       else if (action === SHORTCUT_ACTIONS.redo) handlers.redo()
       else if (action === SHORTCUT_ACTIONS.flip) handlers.flip()
+      else if (action === SHORTCUT_ACTIONS.hint) handlers.hint()
       else if (action === SHORTCUT_ACTIONS.clearSelection) {
         handlers.clearSelection()
       }
@@ -329,10 +333,15 @@ export default function App() {
 
     try {
       const watching = modeRef.current === 'watch'
-      const depth = depthMap[difficulty]
-      const opening = watching ? openingMove(chess.history()) : null
-      const bestMove = opening ??
-        await getStockfishMove(chess.fen(), watching ? variedDepth(depth) : depth)
+      const level = LEVELS[difficulty]
+      // Moves chosen without Stockfish: a known opening, or a beginner's careless one.
+      const ownMove = (watching && openingMove(chess.history())) ||
+        carelessMove(level, chess.moves())
+      const bestMove = ownMove ?? await getStockfishMove(
+        chess.fen(),
+        watching ? variedDepth(level.depth) : level.depth,
+        level,
+      )
 
       // The bot thinks during the player's move or fight, but never cuts it short.
       if (presentationGate.isBusy()) {
@@ -348,7 +357,7 @@ export default function App() {
         return
       }
 
-      const result = chess.move(opening ?? {
+      const result = chess.move(ownMove ?? {
         from: bestMove.slice(0, 2),
         to: bestMove.slice(2, 4),
         promotion: bestMove.length > 4 ? bestMove[4] : 'q',
@@ -574,13 +583,42 @@ export default function App() {
     }
   }
 
+  const fen = chess.fen()
+  const gameOver = chess.isGameOver() || Boolean(matchResult)
+  const animating = Boolean(activeCapture || activeMove)
+  const canHint =
+    mode !== 'watch' &&
+    !isBotTurn(mode, playerColor, chess.turn()) &&
+    !gameOver &&
+    !animating &&
+    !pendingPromotion
+
+  const showHint = async () => {
+    if (!canHint) return
+    setMenuOpen(false)
+    setHintFailed(false)
+    const requestVersion = botRequestGuard.capture()
+    const stillAsked = () => botRequestGuard.isCurrent(requestVersion) && chess.fen() === fen
+    try {
+      const bestMove = await getStockfishMove(fen, HINT_DEPTH)
+      if (stillAsked()) setHint(createHint(chess, bestMove))
+    } catch (error) {
+      // Asking twice cancels the first request; only a broken engine is worth a message.
+      if (error.name === 'AbortError' || !stillAsked()) return
+      console.error('Stockfish error:', error)
+      setHintFailed(true)
+    }
+  }
+  const shownHint = hint?.fen === fen ? hint : null
+
   shortcutHandlersRef.current = {
     undo: undoMove,
     redo: redoMove,
+    hint: showHint,
     flip: () => setOrientation((current) => (current === 'w' ? 'b' : 'w')),
     clearSelection,
     hasSelection: Boolean(selected),
-    modalOpen: Boolean(pendingPromotion) || menuOpen || botFailed,
+    modalOpen: Boolean(pendingPromotion) || menuOpen || botFailed || hintFailed,
   }
 
   const pgnExportMeta = () => ({
@@ -653,9 +691,6 @@ export default function App() {
 
   const reducedMotion =
     globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  const gameOver = chess.isGameOver() || Boolean(matchResult)
-  const fen = chess.fen()
-  const animating = Boolean(activeCapture || activeMove)
   const fightsOn = battleMode !== 'off' && !reducedMotion
   // eslint-disable-next-line react-hooks/exhaustive-deps -- one event per position
   const mate = useMemo(() => getMateEvent(chess, lastMove), [chess, fen])
@@ -690,11 +725,13 @@ export default function App() {
         Keyboard shortcuts: {shortcutHintLabel(SHORTCUT_ACTIONS.undo)} undo,{' '}
         {shortcutHintLabel(SHORTCUT_ACTIONS.redo)} redo,{' '}
         {shortcutHintLabel(SHORTCUT_ACTIONS.flip)} flip board,{' '}
+        {shortcutHintLabel(SHORTCUT_ACTIONS.hint)} hint,{' '}
         {shortcutHintLabel(SHORTCUT_ACTIONS.clearSelection)} clear selection.
       </p>
       <p aria-atomic="true" aria-live="polite" className="visually-hidden">
         {describePosition({ lastMove: verboseHistory.at(-1), status: status() })}
       </p>
+      <p aria-live="polite" className="visually-hidden">{shownHint?.text}</p>
 
       <ChessBoard3D
         board={mate && foughtFen === fen ? boardAfterMate(board, mate) : board}
@@ -713,6 +750,7 @@ export default function App() {
         battleMode={battleMode}
         checkedSquare={foughtFen === fen ? null : getCheckedKingSquare(chess)}
         turnGlow={getTurnGlow({ mode, turn: chess.turn(), gameOver })}
+        hint={shownHint}
         mateFight={mateFight}
         onMateFightComplete={completeMateFight}
       />
@@ -740,6 +778,17 @@ export default function App() {
         <BotFailedCard onMenu={() => setMenuOpen(true)} onRetry={retryBotMove} />
       ) : null}
 
+      {hintFailed && !botFailed && !menuOpen ? (
+        <BotFailedCard
+          forHint
+          onMenu={() => {
+            setHintFailed(false)
+            setMenuOpen(true)
+          }}
+          onRetry={showHint}
+        />
+      ) : null}
+
       {menuOpen ? (
         <GameMenu
           actions={{
@@ -748,6 +797,8 @@ export default function App() {
             redo: redoMove,
             canUndo: historyController.canUndo(mode, playerColor),
             canRedo: historyController.canRedo(),
+            hint: showHint,
+            canHint,
             flip: () => setOrientation(orientation === 'w' ? 'b' : 'w'),
             setMode: changeMode,
             setPlayerColor: changePlayerColor,

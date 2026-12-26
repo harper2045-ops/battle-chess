@@ -2,7 +2,7 @@ import { colorName } from './matchAlert.js'
 
 /** What the board and screen readers are told about the position. Presentation-only. */
 
-const PIECE_NAMES = {
+export const PIECE_NAMES = {
   p: 'Pawn',
   n: 'Knight',
   b: 'Bishop',

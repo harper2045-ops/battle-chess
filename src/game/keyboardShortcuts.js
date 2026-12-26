@@ -5,6 +5,7 @@
  * - Ctrl/Cmd+Z — undo
  * - Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z — redo
  * - F — flip board
+ * - H — hint
  * - Escape — clear square selection (when nothing modal is open)
  */
 
@@ -12,6 +13,7 @@ export const SHORTCUT_ACTIONS = Object.freeze({
   undo: 'undo',
   redo: 'redo',
   flip: 'flip',
+  hint: 'hint',
   clearSelection: 'clearSelection',
 })
 
@@ -61,6 +63,7 @@ export function resolveKeyboardShortcut(event, options = {}) {
   if (event.altKey || event.ctrlKey || event.metaKey) return null
 
   if (lower === 'f') return SHORTCUT_ACTIONS.flip
+  if (lower === 'h') return SHORTCUT_ACTIONS.hint
   if (key === 'Escape' && hasSelection) return SHORTCUT_ACTIONS.clearSelection
 
   return null
@@ -75,6 +78,8 @@ export function shortcutHintLabel(action) {
       return 'Ctrl or ⌘ Y'
     case SHORTCUT_ACTIONS.flip:
       return 'F'
+    case SHORTCUT_ACTIONS.hint:
+      return 'H'
     case SHORTCUT_ACTIONS.clearSelection:
       return 'Escape'
     default:

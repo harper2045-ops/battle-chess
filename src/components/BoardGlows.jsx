@@ -54,6 +54,33 @@ export function CheckGlow({ square, reducedMotion }) {
   )
 }
 
+/** Blue on the square to move from and the square to move to. */
+export function HintGlow({ hint }) {
+  const texture = useSoftGlow()
+  return [hint.from, hint.to].map((square) => {
+    const [x, , z] = squareToWorld(square)
+    return (
+      <group key={square} position={[x, 0, z]}>
+        <mesh position-y={0.048} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[0.985, 0.985]} />
+          <meshBasicMaterial color="#1c8cff" transparent opacity={0.6} depthWrite={false} />
+        </mesh>
+        <mesh position-y={0.057} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[1.45, 1.45]} />
+          <meshBasicMaterial
+            map={texture}
+            color="#2f9dff"
+            transparent
+            opacity={0.55}
+            blending={AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+      </group>
+    )
+  })
+}
+
 /** Faint light along the back rank of the side to move (Human vs Human). */
 export function TurnGlow({ color }) {
   const texture = useSoftGlow()

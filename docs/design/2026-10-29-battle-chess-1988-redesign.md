@@ -610,7 +610,7 @@ close to the 1988 game as possible.
 | Rook is a tower that turns into a rock monster | Always a golem |
 | Digitised battle sounds | One simple synthetic sound at the blow |
 | Red and blue armies | Ivory with blue, dark steel with red |
-| Suggest Move, Force Move, Replay, computer vs computer, 2D board, set up board, 10 levels | Undo, redo, three levels, two players, bot, or computer vs computer |
+| Suggest Move, Force Move, Replay, computer vs computer, 2D board, set up board, 10 levels | Undo, redo, hints (Suggest Move), six levels, two players, bot, or computer vs computer |
 
 Not confirmed by any source read: whether pieces stepped aside for knights, the original's
 board colours, and how plain check was animated.
@@ -760,6 +760,21 @@ staff; the frog leaps up in fright and is gone in a puff.
 - Motions: `hex` (winner) and `hexed` (loser) in `make_signature_moves.py`, on one shared clock.
   `duelLight.js` draws the magic, `frog.js` builds the frog from simple shapes (no model file).
 - Two new sounds made on the spot, a throb while they push and a croak; the rest are existing ones.
+
+### Hints and six levels (2026-12-25)
+
+- **Hint:** H, or Hint in the menu, so the play screen keeps its single button. Stockfish at Hard
+  strength picks a move for whoever's turn it is; both squares glow blue until a move is made, and
+  screen readers hear it. It never moves a piece. Not offered in Computer vs Computer.
+- **Levels:** Easy, Medium and Hard are unchanged (they look 5, 10 and 15 moves deep). Easy was too
+  strong for beginners, so there are two below it and one above, in `src/game/levels.js`:
+  - Beginner: Stockfish's lowest skill, one move deep, and 3 moves in 10 picked at random.
+  - Novice: skill 2 of 20, two moves deep.
+  - Master: 22 deep, at most 5 s a move.
+- Quick simulated games: Beginner beat a player making random moves nearly always and lost 1,174 of
+  1,187 to Novice; Novice lost 765 of 790 to Easy. Master against Hard was not measured: only one
+  game was played, with a slightly weaker setting, and it was a draw. How the levels feel to people
+  is untested.
 
 ### Computer vs Computer (2026-12-25)
 

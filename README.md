@@ -31,8 +31,10 @@ play itself.
 - **Promotion on the board:** the pawn reaches the last row, kneels in a column of
   light and rises as the piece you chose.
 - **Battle speeds:** Normal, Fast, Fastest or Off. You can also skip any fight.
-- **Human vs Human or Human vs Bot**, playing either side, with Easy, Medium and
-  Hard [Stockfish](https://stockfishchess.org/).
+- **Human vs Human or Human vs Bot**, playing either side, with six levels of
+  [Stockfish](https://stockfishchess.org/) from Beginner to Master.
+- **Hints:** press H, or choose Hint in the menu, and the piece to move and its square
+  light up blue.
 - **Computer vs Computer:** sit back and watch the two armies fight a whole game. The
   menu pauses it.
 - **Sound and music**, each with its own switch.
