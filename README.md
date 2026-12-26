@@ -8,6 +8,8 @@ wooden 3D board, and when one piece takes another they fight it out right there
 on the squares. Play a friend at the same computer, play the computer, or watch it
 play itself.
 
+**[Play it in your browser](https://harper2045-ops.github.io/battle-chess/)**
+
 ![The full board at the start of a game: the ivory army in front, the dark steel army at the back](./docs/images/board.jpg)
 
 | The rook eats the queen | A knight takes another apart | The queen casts a spell |
@@ -101,6 +103,9 @@ has the project rules for contributors, human or agent.
 - `npm run preview` — preview the production build locally.
 - `npm run lint` — lint with oxlint.
 - `npm run test` — run the test suite with Vitest.
+
+Every change merged into `main` is checked, built and put online by
+[`publish.yml`](./.github/workflows/publish.yml).
 
 Before finishing any change, run lint, build, and test, and fix any
 failures.

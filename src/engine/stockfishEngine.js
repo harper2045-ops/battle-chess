@@ -1,5 +1,5 @@
-const ENGINE_URL = '/stockfish/stockfish-18-lite-single.js'
-const ENGINE_DATA_URL = '/stockfish/stockfish-18-lite-single.wasm'
+const ENGINE_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-18-lite-single.js`
+const ENGINE_DATA_URL = `${import.meta.env.BASE_URL}stockfish/stockfish-18-lite-single.wasm`
 /** A working engine talks all the time; the first load may take a while on a slow line. */
 export const SILENCE_LIMIT_MS = 60_000
 /** How long the engine may still prove itself once its data file looks missing. */

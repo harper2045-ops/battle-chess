@@ -840,6 +840,15 @@ has a story of 5 to 6 seconds, and the victim plays along. These jokes are ours,
 - **Piece models:** a piece whose model or props can't load stands as a plain chess piece, and the
   game goes on. Its fights are skipped. Reloading the page tries again.
 
+### Online (2026-12-26)
+
+The game is on GitHub Pages at https://harper2045-ops.github.io/battle-chess/ (user, 2026-12-26).
+`.github/workflows/publish.yml` runs lint, tests and the build on every change to `main`, then
+publishes; if a check fails, the old version stays up. The built game uses relative paths
+(`base: './'` in `vite.config.js`), so files in `public/` must be addressed through
+`import.meta.env.BASE_URL`, never with a leading `/`. This puts the game itself online; playing
+another person over the internet is still out of scope.
+
 ## Audio pipeline (from the user's local setup)
 
 - **Music: Stable Audio 3 medium**, on the processor (changed from YuE2-3B in ComfyUI, which

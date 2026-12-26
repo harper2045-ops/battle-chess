@@ -10,9 +10,9 @@ import loadout from './loadout.json'
  * scripts/assets/attach_props.py), so battle scenes can drop or swap them.
  */
 
-export const DRACO_PATH = '/draco/'
+export const DRACO_PATH = `${import.meta.env.BASE_URL}draco/`
 
-const MODEL_ROOT = '/models/armies'
+const MODEL_ROOT = `${import.meta.env.BASE_URL}models/armies`
 
 /**
  * Half-turn applied to every unit model. The board's yaw (white 0, black π, and move
